@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "source_id": "aljazeera",
+      "name": "الجزيرة",
+      "type": "direct_rss",
+      "enabled": true,
+      "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9",
+      "region": "QA",
+      "language": "ar"
+    },
+    {
+      "source_id": "france24_ar",
+      "name": "فرانس 24 العربية",
+      "type": "direct_rss",
+      "enabled": true,
+      "url": "https://www.france24.com/ar/rss",
+      "region": "FR",
+      "language": "ar"
+    },
+    {
+      "source_id": "aawsat",
+      "name": "الشرق الأوسط",
+      "type": "direct_rss",
+      "enabled": true,
+      "url": "https://aawsat.com/feed",
+      "region": "SA",
+      "language": "ar"
+    },
+    {
+      "source_id": "almasryalyoum",
+      "name": "المصري اليوم",
+      "type": "direct_rss",
+      "enabled": true,
+      "url": "https://www.almasryalyoum.com/rss/rssfeeds",
+      "region": "EG",
+      "language": "ar"
+    },
+    {
+      "source_id": "bbc_arabic",
+      "name": "BBC عربي",
+      "type": "direct_rss",
+      "enabled": true,
+      "url": "https://feeds.bbci.co.uk/arabic/rss.xml",
+      "region": "GB",
+      "language": "ar"
+    },
+    {
+      "source_id": "skynewsarabia",
+      "name": "سكاي نيوز عربية",
+      "type": "direct_rss",
+      "enabled": true,
+      "url": "https://www.skynewsarabia.com/rss.xml",
+      "region": "AE",
+      "language": "ar"
+    },
+    {
+      "source_id": "rt_arabic",
+      "name": "RT عربي",
+      "type": "direct_rss",
+      "enabled": true,
+      "url": "https://arabic.rt.com/rss/",
+      "region": "RU",
+      "language": "ar"
+    },
+    {
+      "source_id": "alarabiya",
+      "name": "العربية",
+      "type": "direct_rss",
+      "enabled": false,
+      "url": "https://www.alarabiya.net/tools/rss",
+      "region": "AE",
+      "language": "ar"
+    },
+    {
+      "source_id": "gnews_alarabiya",
+      "name": "العربية (عبر Google News)",
+      "type": "google_news_rss",
+      "enabled": true,
+      "url": "https://news.google.com/rss/search?q=site%3Aalarabiya.net&hl=ar&gl=SA&ceid=SA%3Aar",
+      "region": "SA",
+      "language": "ar"
+    },
+    {
+      "source_id": "gnews_syria",
+      "name": "أخبار سوريا (عبر Google News)",
+      "type": "google_news_rss",
+      "enabled": true,
+      "url": "https://news.google.com/rss/search?q=%D8%B3%D9%88%D8%B1%D9%8A%D8%A7&hl=ar&gl=SA&ceid=SA%3Aar",
+      "region": "SA",
+      "language": "ar"
+    },
+    {
+      "source_id": "fetchrss_symoad",
+      "name": "وزارة التنمية الإدارية السورية (فيسبوك)",
+      "type": "fetchrss_facebook",
+      "enabled": true,
+      "url": "https://fetchrss.com/feed/1xXcTo6ra5bv1xXcSO6hMEXj.rss",
+      "region": "SY",
+      "language": "ar"
+    },
+    {
+      "source_id": "tg_alekhbariah",
+      "name": "الإخبارية السورية",
+      "type": "telegram_public",
+      "enabled": true,
+      "url": "https://t.me/s/AlekhbariahSY",
+      "region": "SY",
+      "language": "ar"
+    },
+    {
+      "source_id": "tg_technawi",
+      "name": "تكناوي.نت",
+      "type": "telegram_public",
+      "enabled": true,
+      "url": "https://t.me/s/technawidotnet",
+      "region": "AR",
+      "language": "ar"
+    },
+    {
+      "source_id": "tg_art_arab",
+      "name": "المنتدى العربي للفنون",
+      "type": "telegram_public",
+      "enabled": true,
+      "url": "https://t.me/s/art_arab",
+      "region": "AR",
+      "language": "ar"
+    },
+    {
+      "source_id": "tg_iktisad",
+      "name": "اقتصاد",
+      "type": "telegram_public",
+      "enabled": true,
+      "url": "https://t.me/s/iktisad_com",
+      "region": "SY",
+      "language": "ar"
+    },
+    {
+      "source_id": "tg_alarabiya",
+      "name": "العربية (تيليغرام)",
+      "type": "telegram_public",
+      "enabled": true,
+      "url": "https://t.me/s/AlArabiya",
+      "region": "AE",
+      "language": "ar"
+    }
+  ]
+}

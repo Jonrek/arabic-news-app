@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "config_version": 1,
+  "updated_at": "2026-11-29T10:21:15Z",
+  "refresh_interval_minutes": 30,
+  "min_importance_score": 2,
+  "features": {
+    "social_feed": true,
+    "bookmarks": true,
+    "personalization": true,
+    "priority_keywords": true
+  },
+  "categories": [
+    "سياسة",
+    "اقتصاد",
+    "تقنية",
+    "محليات",
+    "رياضة",
+    "صحة",
+    "منوعات"
+  ],
+  "announcements": {
+    "enabled": false,
+    "message_ar": ""
+  }
+}

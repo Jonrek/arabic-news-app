@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "last_updated_utc": "2026-11-29T10:31:42Z",
+  "run_status": "success",
+  "total_articles": 200,
+  "new_articles": 9,
+  "classified_articles": 200,
+  "fallback_articles": 0,
+  "social_posts": 51,
+  "successful_sources": 15,
+  "failed_sources": 0,
+  "ai_provider_usage": {
+    "gemini": 200,
+    "groq": 0,
+    "openrouter": 0,
+    "local_fallback": 0
+  }
+}

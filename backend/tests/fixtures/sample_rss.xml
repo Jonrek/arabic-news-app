@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>مصدر اختباري</title>
+    <link>https://example.com</link>
+    <description>بيانات اختبارية (Fixture) — ليست أخباراً حقيقية</description>
+    <item>
+      <title>ارتفاع أسعار الذهب في الأسواق العالمية</title>
+      <link>https://example.com/news/1?utm_source=rss&amp;id=1&amp;fbclid=abc</link>
+      <description><![CDATA[<p>سجلت <b>أسعار الذهب</b> ارتفاعاً ملحوظاً اليوم في الأسواق.</p>]]></description>
+      <pubDate>Sun, 29 Nov 2026 08:00:00 +0000</pubDate>
+      <media:content url="https://example.com/img/1.jpg" medium="image" />
+    </item>
+    <item>
+      <title>منتخب مصر يفوز على غانا</title>
+      <link>https://example.com/news/2</link>
+      <description>حقق المنتخب المصري فوزاً مهماً في المباراة.</description>
+      <pubDate>Sun, 29 Nov 2026 07:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>خبر بلا تاريخ نشر</title>
+      <link>https://example.com/news/3</link>
+      <description>نص الخبر الثالث دون تاريخ.</description>
+    </item>
+  </channel>
+</rss>

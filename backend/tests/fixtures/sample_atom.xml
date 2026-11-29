@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom Fixture</title>
+  <link href="https://example.com/atom" />
+  <updated>2026-11-29T09:00:00Z</updated>
+  <entry>
+    <title>افتتاح مستشفى جديد في المدينة</title>
+    <link href="https://example.com/atom/1" />
+    <updated>2026-11-29T09:00:00Z</updated>
+    <summary>افتتحت السلطات مستشفى جديداً في المدينة.</summary>
+  </entry>
+  <entry>
+    <title>إطلاق تطبيق تقني جديد</title>
+    <link href="https://example.com/atom/2" />
+    <updated>2026-11-29T09:30:00Z</updated>
+    <summary>أطلقت شركة تطبيقاً تقنياً جديداً للمستخدمين.</summary>
+  </entry>
+</feed>

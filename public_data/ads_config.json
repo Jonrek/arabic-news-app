@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "provider": "none",
+  "placements": {
+    "home_feed": false,
+    "article_between_items": false,
+    "social_feed": false
+  },
+  "frequency": {
+    "show_after_articles": 8
+  }
+}

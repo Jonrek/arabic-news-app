@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "retention": {
+    "latest_limit": 200,
+    "social_limit": 200,
+    "retention_days": 60
+  },
+  "sources": [
+    {
+      "id": "aljazeera",
+      "name": "الجزيرة",
+      "type": "direct_rss",
+      "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9",
+      "enabled": true,
+      "region": "QA",
+      "language": "ar",
+      "note": "خلاصة RSS رسمية. لا تتضمن صوراً في الخلاصة."
+    },
+    {
+      "id": "france24_ar",
+      "name": "فرانس 24 العربية",
+      "type": "direct_rss",
+      "url": "https://www.france24.com/ar/rss",
+      "enabled": true,
+      "region": "FR",
+      "language": "ar"
+    },
+    {
+      "id": "aawsat",
+      "name": "الشرق الأوسط",
+      "type": "direct_rss",
+      "url": "https://aawsat.com/feed",
+      "enabled": true,
+      "region": "SA",
+      "language": "ar"
+    },
+    {
+      "id": "almasryalyoum",
+      "name": "المصري اليوم",
+      "type": "direct_rss",
+      "url": "https://www.almasryalyoum.com/rss/rssfeeds",
+      "enabled": true,
+      "region": "EG",
+      "language": "ar",
+      "note": "خلاصة RSS رسمية. لا تتضمن صوراً في الخلاصة."
+    },
+    {
+      "id": "bbc_arabic",
+      "name": "BBC عربي",
+      "type": "direct_rss",
+      "url": "https://feeds.bbci.co.uk/arabic/rss.xml",
+      "enabled": true,
+      "region": "GB",
+      "language": "ar"
+    },
+    {
+      "id": "skynewsarabia",
+      "name": "سكاي نيوز عربية",
+      "type": "direct_rss",
+      "url": "https://www.skynewsarabia.com/rss.xml",
+      "enabled": true,
+      "region": "AE",
+      "language": "ar"
+    },
+    {
+      "id": "rt_arabic",
+      "name": "RT عربي",
+      "type": "direct_rss",
+      "url": "https://arabic.rt.com/rss/",
+      "enabled": true,
+      "region": "RU",
+      "language": "ar"
+    },
+    {
+      "id": "alarabiya",
+      "name": "العربية",
+      "type": "direct_rss",
+      "url": "https://www.alarabiya.net/tools/rss",
+      "enabled": false,
+      "region": "AE",
+      "language": "ar",
+      "note": "معطّل مؤقتاً: الخلاصة المباشرة ترفض/تغلق الاتصال من بيئات الاستضافة السحابية. يُعوّض عبر gnews_alarabiya."
+    },
+    {
+      "id": "gnews_alarabiya",
+      "name": "العربية (عبر Google News)",
+      "type": "google_news_rss",
+      "query": "site:alarabiya.net",
+      "hl": "ar",
+      "gl": "SA",
+      "ceid": "SA:ar",
+      "enabled": true,
+      "region": "SA",
+      "language": "ar",
+      "note": "بديل معتمد لخلاصة العربية المباشرة."
+    },
+    {
+      "id": "gnews_syria",
+      "name": "أخبار سوريا (عبر Google News)",
+      "type": "google_news_rss",
+      "query": "سوريا",
+      "hl": "ar",
+      "gl": "SA",
+      "ceid": "SA:ar",
+      "enabled": true,
+      "region": "SA",
+      "language": "ar"
+    },
+    {
+      "id": "fetchrss_symoad",
+      "name": "وزارة التنمية الإدارية السورية (فيسبوك)",
+      "type": "fetchrss_facebook",
+      "url": "https://fetchrss.com/feed/1xXcTo6ra5bv1xXcSO6hMEXj.rss",
+      "enabled": true,
+      "region": "SY",
+      "language": "ar",
+      "note": "خلاصة FetchRSS لصفحة فيسبوك عامة. قد تكون فارغة مؤقتاً؛ لا تُعدّ فشلاً."
+    },
+    {
+      "id": "tg_alekhbariah",
+      "name": "الإخبارية السورية",
+      "type": "telegram_public",
+      "channel": "AlekhbariahSY",
+      "url": "https://t.me/s/AlekhbariahSY",
+      "enabled": true,
+      "region": "SY",
+      "language": "ar"
+    },
+    {
+      "id": "tg_technawi",
+      "name": "تكناوي.نت",
+      "type": "telegram_public",
+      "channel": "technawidotnet",
+      "url": "https://t.me/s/technawidotnet",
+      "enabled": true,
+      "region": "AR",
+      "language": "ar",
+      "note": "قناة تقنية؛ آخر منشوراتها قديمة نسبياً."
+    },
+    {
+      "id": "tg_art_arab",
+      "name": "المنتدى العربي للفنون",
+      "type": "telegram_public",
+      "channel": "art_arab",
+      "url": "https://t.me/s/art_arab",
+      "enabled": true,
+      "region": "AR",
+      "language": "ar"
+    },
+    {
+      "id": "tg_iktisad",
+      "name": "اقتصاد",
+      "type": "telegram_public",
+      "channel": "iktisad_com",
+      "url": "https://t.me/s/iktisad_com",
+      "enabled": true,
+      "region": "SY",
+      "language": "ar"
+    },
+    {
+      "id": "tg_alarabiya",
+      "name": "العربية (تيليغرام)",
+      "type": "telegram_public",
+      "channel": "AlArabiya",
+      "url": "https://t.me/s/AlArabiya",
+      "enabled": true,
+      "region": "AE",
+      "language": "ar"
+    }
+  ]
+}

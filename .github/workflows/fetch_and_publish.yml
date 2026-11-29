@@ -1,0 +1,93 @@
+name: Fetch and Publish News
+
+on:
+  schedule:
+    # كل 30 دقيقة. GitHub قد يؤخر التشغيل ولا يضمن دقته.
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+# يمنع تشغيلين متداخلين، ولا يلغي عملية نشر ناجحة في منتصفها.
+concurrency:
+  group: fetch-and-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONIOENCODING: "utf-8"
+      PUBLIC_DATA_BASE_URL: ${{ vars.PUBLIC_DATA_BASE_URL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+      GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-20b' }}
+      OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'google/gemma-4-31b-it:free' }}
+      RETENTION_DAYS: "60"
+      MAX_GOOGLE_DECODE_PER_RUN: "30"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s backend/tests -v
+
+      - name: Validate sources.json
+        run: python backend/collector.py --check-sources
+
+      - name: Collect news
+        run: python backend/collector.py
+
+      - name: Classify and generate JSON
+        run: python backend/classifier.py
+
+      - name: Validate published JSON
+        run: python backend/validator.py public_data
+
+      - name: Install pinned Wrangler
+        if: github.ref_name == github.event.repository.default_branch && vars.CLOUDFLARE_PAGES_PROJECT != ''
+        run: npm install --global wrangler@4.169.1
+
+      - name: Deploy to Cloudflare Pages
+        if: github.ref_name == github.event.repository.default_branch && vars.CLOUDFLARE_PAGES_PROJECT != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          wrangler pages deploy public_data \
+            --project-name "${{ vars.CLOUDFLARE_PAGES_PROJECT }}" \
+            --branch main \
+            --commit-dirty=true
+
+      - name: Warn when deployment is not configured
+        if: vars.CLOUDFLARE_PAGES_PROJECT == ''
+        run: |
+          echo "::warning::CLOUDFLARE_PAGES_PROJECT غير مضبوط؛ تم توليد JSON والتحقق منه دون نشر."
+
+      - name: Run summary
+        if: always()
+        run: |
+          echo "## نتيجة تشغيل جمع الأخبار" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f public_data/meta.json ]; then
+            python -c 'import json;m=json.load(open("public_data/meta.json",encoding="utf-8"));print("- الحالة:",m["run_status"]);print("- الأخبار:",m["total_articles"],"(جديد:",m["new_articles"],")");print("- منشورات اجتماعية:",m["social_posts"]);print("- مصادر ناجحة:",m["successful_sources"],"/ فاشلة:",m["failed_sources"]);print("- استخدام المزودين:",m["ai_provider_usage"])' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- لم يُنتج meta.json في هذا التشغيل." >> "$GITHUB_STEP_SUMMARY"
+          fi
