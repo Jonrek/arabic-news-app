@@ -21,3 +21,9 @@ backend/tests/.tmp/
 Thumbs.db
 .idea/
 .vscode/
+
+# Local temp
+tmp_cf.txt
+.tmp_home/
+app/sqlite3.dll
+.work/

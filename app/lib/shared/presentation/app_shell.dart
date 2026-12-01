@@ -1,0 +1,215 @@
+import 'package:arabic_news/core/theme/app_colors.dart';
+import 'package:arabic_news/features/sync/application/sync_controller.dart';
+import 'package:arabic_news/shared/presentation/responsive.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+const List<String> _titles = <String>[
+  'الأخبار',
+  'محليات',
+  'الاجتماعية',
+  'البحث',
+  'المحفوظات',
+];
+
+const List<IconData> _icons = <IconData>[
+  Icons.newspaper_outlined,
+  Icons.location_on_outlined,
+  Icons.forum_outlined,
+  Icons.search_outlined,
+  Icons.bookmark_border_outlined,
+];
+
+const List<IconData> _selectedIcons = <IconData>[
+  Icons.newspaper,
+  Icons.location_on,
+  Icons.forum,
+  Icons.search,
+  Icons.bookmark,
+];
+
+/// هيكل التطبيق: شريط عربي، تنقّل سفلي على الهاتف وجانبي على الشاشات الكبيرة.
+class AppShell extends ConsumerStatefulWidget {
+  const AppShell({super.key, required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  void _goBranch(int index) {
+    widget.navigationShell.goBranch(
+      index,
+      initialLocation: index == widget.navigationShell.currentIndex,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<AsyncValue<SyncState>>(syncProvider, (previous, next) {
+      final prev = previous?.value;
+      final value = next.value;
+      if (value == null || !mounted) return;
+      if (prev?.status == value.status && prev?.message == value.message && prev?.lastSync == value.lastSync) {
+        return;
+      }
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      if (value.status == SyncStatus.success && value.message.isNotEmpty) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(value.message),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      } else if (value.status == SyncStatus.partial) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(value.message),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 5),
+            action: SnackBarAction(
+              label: 'إعادة المحاولة',
+              onPressed: () => ref.read(syncProvider.notifier).syncNow(),
+            ),
+          ),
+        );
+      } else if (value.status == SyncStatus.failed) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(value.message),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(days: 1),
+            action: SnackBarAction(
+              label: 'إعادة المحاولة',
+              onPressed: () => ref.read(syncProvider.notifier).syncNow(),
+            ),
+          ),
+        );
+      }
+    });
+
+    final index = widget.navigationShell.currentIndex;
+    final wide = Responsive.of(context) == ScreenSize.expanded;
+    final sync = ref.watch(syncProvider).value;
+    final running = sync?.status == SyncStatus.running;
+
+    final appBar = AppBar(
+      title: Text(_titles[index]),
+      actions: <Widget>[
+        IconButton(
+          tooltip: 'مزامنة الآن',
+          icon: running
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.sync),
+          onPressed: running
+              ? null
+              : () => ref.read(syncProvider.notifier).syncNow(),
+        ),
+        IconButton(
+          tooltip: 'الإعدادات',
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: () => context.go('/settings'),
+        ),
+      ],
+    );
+
+    final body = Column(
+      children: <Widget>[
+        if (sync != null && sync.status != SyncStatus.idle)
+          _SyncStrip(state: sync),
+        Expanded(child: widget.navigationShell),
+      ],
+    );
+
+    if (wide) {
+      return Scaffold(
+        appBar: appBar,
+        body: SafeArea(
+          child: Row(
+            children: <Widget>[
+              NavigationRail(
+                selectedIndex: index,
+                onDestinationSelected: _goBranch,
+                labelType: NavigationRailLabelType.all,
+                leading: IconButton(
+                  tooltip: 'الإعدادات',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => context.go('/settings'),
+                ),
+                destinations: <NavigationRailDestination>[
+                  for (var i = 0; i < _titles.length; i++)
+                    NavigationRailDestination(
+                      icon: Icon(_icons[i]),
+                      selectedIcon: Icon(_selectedIcons[i]),
+                      label: Text(_titles[i]),
+                    ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: body),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: appBar,
+      body: body,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: _goBranch,
+        destinations: <NavigationDestination>[
+          for (var i = 0; i < _titles.length; i++)
+            NavigationDestination(
+              icon: Icon(_icons[i]),
+              selectedIcon: Icon(_selectedIcons[i]),
+              label: _titles[i],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncStrip extends StatelessWidget {
+  const _SyncStrip({required this.state});
+
+  final SyncState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = switch (state.status) {
+      SyncStatus.success => AppColors.success,
+      SyncStatus.partial => AppColors.mediumImportance,
+      SyncStatus.failed => AppColors.stale,
+      SyncStatus.running => theme.colorScheme.primary,
+      SyncStatus.idle => theme.colorScheme.outline,
+    };
+        final text = state.status == SyncStatus.success
+        ? (state.message.isEmpty ? 'تم تحديث الأخبار' : state.message)
+        : state.message;
+    if (text.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: color.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 0.1),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(color: color),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+}

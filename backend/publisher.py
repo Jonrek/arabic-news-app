@@ -62,13 +62,13 @@ def build_sources_public(sources_document: dict[str, Any]) -> dict[str, Any]:
     for source in sources_document.get("sources", []):
         if source.get("type") not in (
             "direct_rss",
+            "json_feed",
             "google_news_rss",
             "fetchrss_facebook",
             "telegram_public",
         ):
             continue
-        entries.append(
-            {
+        entry = {
                 "source_id": source.get("id"),
                 "name": source.get("name"),
                 "type": source.get("type"),
@@ -77,7 +77,17 @@ def build_sources_public(sources_document: dict[str, Any]) -> dict[str, Any]:
                 "region": source.get("region"),
                 "language": source.get("language", "ar"),
             }
-        )
+        if source.get("default_category"):
+            entry["default_category"] = source.get("default_category")
+        if source.get("country"):
+            entry["country"] = source.get("country")
+        if source.get("region_label"):
+            entry["region_label"] = source.get("region_label")
+        if source.get("status"):
+            entry["status"] = source.get("status")
+        if source.get("is_aggregator"):
+            entry["is_aggregator"] = True
+        entries.append(entry)
     return {"schema_version": SCHEMA_VERSION, "sources": entries}
 
 

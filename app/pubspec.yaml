@@ -1,0 +1,74 @@
+name: arabic_news
+description: "تطبيق أخبار عربي ذكي — واجهة Flutter تعتمد على البيانات السحابية الحقيقية."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State management
+  flutter_riverpod: ^3.5.0
+
+  # Local database (Drift + FTS5)
+  drift: ^2.35.1
+  drift_flutter: ^0.3.1
+  drift_fts5_query: ^1.0.0
+
+  # Navigation
+  go_router: ^14.0.0
+
+  # Preferences (SharedPreferencesAsync only)
+  shared_preferences: ^2.3.0
+  flutter_secure_storage: ^9.2.0
+
+  # Network & parsing
+  http: ^1.2.0
+  dart_rss: ^3.0.3
+
+  # Presentation utilities
+  url_launcher: ^6.3.0
+  cached_network_image: ^3.4.0
+  share_plus: ^10.0.0
+  # geolocator/geocoding: مطلوبان لتحديد دولة/مدينة الجهاز محلياً لتبويب
+  # «محليات» وشريط الأسعار. لا تُرسل الإحداثيات للسحابة؛ يُخزَّن رمز الدولة/المدينة فقط.
+  geolocator: ^14.0.2
+  geocoding: ^5.0.1
+  intl: ^0.20.2
+
+# dart_rss 3.0.3 يقيّد intl ^0.19.0، بينما flutter_localizations من الـ SDK
+# يثبّت intl 0.20.2 بالضبط. dart_rss لا يستخدم من intl سوى DateFormat المستقر،
+# لذا التجاوز آمن. أي ترقية لاحقة لـ dart_rss تُلغي هذا التجاوز.
+# موثّق في FINAL_REPORT.md (المشاكل والحلول).
+dependency_overrides:
+  intl: 0.20.2
+
+# بيئة الاختبار على Windows لا تصل إلى GitHub لتنزيل SQLite المُجمّع مسبقاً.
+# نستخدم نسخة SQLite المتاحة محلياً (3.50.4 مع FTS5) لتشغيل اختبارات Drift.
+# على Web يبقى الاتصال بـ sqlite3.wasm، وعلى Android/iOS يُحمَّل sqlite3 من النظام.
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: sqlite3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  shared_preferences_platform_interface: ^2.4.2
+
+  # Drift code generation only — never for JSON models.
+  drift_dev: any
+  build_runner: any
+
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

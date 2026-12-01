@@ -1,0 +1,10 @@
+# مطلوب لكي يقبل محلّل drift جداول FTS5 الافتراضية في tables.drift.
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          sql:
+            dialect: sqlite
+            options:
+              modules: [fts5]

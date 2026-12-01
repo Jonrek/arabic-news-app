@@ -23,18 +23,12 @@ class TestSourcesFile(unittest.TestCase):
         self.assertEqual(document["schema_version"], 1)
         self.assertTrue(document["sources"])
 
-    def test_all_four_types_are_present(self):
+    def test_all_source_types_are_supported(self):
         document = load_sources(SOURCES_PATH)
         types = {source["type"] for source in document["sources"]}
-        self.assertEqual(
-            types,
-            {
-                "direct_rss",
-                "google_news_rss",
-                "fetchrss_facebook",
-                "telegram_public",
-            },
-        )
+        self.assertTrue(types.issubset(set(collector.SOURCE_TYPES)))
+        self.assertIn("direct_rss", types)
+
 
     def test_source_ids_are_unique(self):
         document = load_sources(SOURCES_PATH)

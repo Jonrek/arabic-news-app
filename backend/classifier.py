@@ -206,14 +206,12 @@ def gemini_schema() -> dict[str, Any]:
             "properties": {
                 "id": {"type": "STRING"},
                 "category": {"type": "STRING", "enum": list(CATEGORIES)},
-                "importance_score": {
-                    "type": "INTEGER",
-                    "minimum": 1,
-                    "maximum": 10,
-                },
+                "importance_score": {"type": "INTEGER", "minimum": 1, "maximum": 10},
                 "summary_ar": {"type": "STRING"},
+                "editorial_title": {"type": "STRING"},
+                "editorial_style": {"type": "STRING"},
             },
-            "required": ["id", "category", "importance_score", "summary_ar"],
+            "required": ["id", "category", "importance_score", "summary_ar", "editorial_title", "editorial_style"],
         },
     }
 
@@ -369,10 +367,18 @@ def validate_response(
         summary = normalize_summary(item.get("summary_ar"))
         if not summary:
             continue
+        editorial_title = clean_text(item.get("editorial_title") or "")
+        editorial_style = clean_text(item.get("editorial_style") or "").strip().lower()
+        if editorial_style not in {"professional_arabic", "source_arabic", "translated_arabic"}:
+            editorial_style = "professional_arabic"
+        if not editorial_title or not has_arabic(editorial_title):
+            editorial_title = ""
         valid[item_id] = {
             "category": category,
             "importance_score": score,
             "summary_ar": summary,
+            "editorial_title": editorial_title,
+            "editorial_style": editorial_style,
         }
     missing = {item_id for item_id in expected_ids if item_id not in valid}
     return valid, missing
@@ -478,7 +484,7 @@ LOCAL_KEYWORDS: dict[str, tuple[str, ...]] = {
 
 def local_classify(article: dict[str, Any]) -> dict[str, Any]:
     text = f"{article.get('title') or ''} {article.get('content') or ''}"
-    best_category = "منوعات"
+    best_category = "??????"
     best_hits = 0
     for category, keywords in LOCAL_KEYWORDS.items():
         hits = sum(text.count(keyword) for keyword in keywords)
@@ -490,16 +496,20 @@ def local_classify(article: dict[str, Any]) -> dict[str, Any]:
     content = clean_text(article.get("content"))
     summary = title
     if content and len(content) > len(title) + 20:
-        first_sentence = re.split(r"(?<=[.!?؟۔])\s+", content)[0]
+        first_sentence = re.split(r"(?<=[.!???])\s+", content)[0]
         if len(first_sentence) >= 25:
             summary = first_sentence
     summary = truncate(summary, MAX_SUMMARY_LEN)
-    if summary and summary[-1] not in ".!?؟۔":
+    if summary and summary[-1] not in ".!???":
         summary += "."
+    lang = str(article.get("language") or "").lower()
+    editorial_style = "translated_arabic" if lang.startswith("en") else "source_arabic"
     return {
         "category": best_category,
         "importance_score": score,
         "summary_ar": summary,
+        "editorial_title": title,
+        "editorial_style": editorial_style,
         "classification_provider": "local_fallback",
         "classification_status": "fallback",
     }
@@ -635,8 +645,24 @@ def classify_articles(
     for article in articles:
         item = dict(article)
         item_id = str(item.get("id"))
+        # preserve originals
+        item.setdefault("title_original", clean_text(item.get("title")))
+        item.setdefault("summary_original", clean_text(item.get("summary_ar") or item.get("content") or ""))
+        item.setdefault("language", item.get("language") or ("ar" if has_arabic(item.get("title") or "") else "und"))
         if item_id in result_map:
-            item.update(result_map[item_id])
+            cls = result_map[item_id]
+            item.update(cls)
+            ed_title = clean_text(cls.get("editorial_title") or "") or clean_text(item.get("title"))
+            ed_summary = clean_text(cls.get("summary_ar") or "")
+            item["editorial_title"] = ed_title
+            item["editorial_summary"] = ed_summary
+            item["title"] = ed_title
+            item["summary_ar"] = ed_summary
+        else:
+            # already classified; ensure editorial fields exist
+            item.setdefault("editorial_title", clean_text(item.get("title")))
+            item.setdefault("editorial_summary", clean_text(item.get("summary_ar") or ""))
+            item.setdefault("editorial_style", "source_arabic")
         output.append(item)
 
     stats["classified_now"] = sum(

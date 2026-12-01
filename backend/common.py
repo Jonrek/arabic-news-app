@@ -34,6 +34,7 @@ CATEGORIES: tuple[str, ...] = (
 
 SOURCE_TYPES: tuple[str, ...] = (
     "direct_rss",
+    "json_feed",
     "google_news_rss",
     "fetchrss_facebook",
     "telegram_public",
@@ -43,7 +44,7 @@ SOCIAL_SOURCE_TYPES: frozenset[str] = frozenset(
     {"fetchrss_facebook", "telegram_public"}
 )
 
-NEWS_SOURCE_TYPES: frozenset[str] = frozenset({"direct_rss", "google_news_rss"})
+NEWS_SOURCE_TYPES: frozenset[str] = frozenset({"direct_rss", "json_feed", "google_news_rss"})
 
 # معلمات تتبّع لا تحمل هوية المقال، تُزال قبل بصمة الرابط.
 TRACKING_PARAMS: frozenset[str] = frozenset(

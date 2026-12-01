@@ -393,8 +393,68 @@ def parse_rss_entries(feed: Any, source: dict[str, Any]) -> list[dict[str, Any]]
     return items
 
 
+def parse_json_feed_items(document: Any, source: dict[str, Any]) -> list[dict[str, Any]]:
+    if not isinstance(document, dict):
+        raise FeedParseError("json feed must be an object")
+    items = document.get("items")
+    if not isinstance(items, list):
+        raise FeedParseError("json feed.items must be a list")
+    out: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        title = clean_text(item.get("title") or item.get("summary") or "")
+        url = item.get("url") or item.get("external_url") or ""
+        content = clean_text(
+            item.get("content_text")
+            or item.get("summary")
+            or item.get("content_html")
+            or ""
+        )
+        image = item.get("image") or item.get("banner_image")
+        if not image:
+            attachments = item.get("attachments")
+            if isinstance(attachments, list):
+                for att in attachments:
+                    if isinstance(att, dict) and is_http_url(att.get("url")):
+                        image = att.get("url")
+                        break
+        published = item.get("date_published") or item.get("date_modified")
+        if title and url:
+            out.append(
+                {
+                    "title": title,
+                    "content": content,
+                    "url": url,
+                    "image_url": image,
+                    "published_at": published,
+                }
+            )
+    return out
+
+
+def collect_json_feed(source: dict[str, Any], config: CollectorConfig) -> list[dict[str, Any]]:
+    data = http_get(str(source["url"]), config)
+    try:
+        document = json.loads(data.decode("utf-8", errors="replace"))
+    except json.JSONDecodeError as exc:
+        raise FeedParseError(f"invalid json feed: {safe_error(exc)}") from exc
+    return parse_json_feed_items(document, source)
+
+
 def collect_rss(source: dict[str, Any], config: CollectorConfig) -> list[dict[str, Any]]:
     data = http_get(str(source["url"]), config)
+    # JSON Feed auto-detect for direct_rss/json_feed with JSON body
+    content_head = data.lstrip()[:1]
+    if content_head == b"{":
+        try:
+            document = json.loads(data.decode("utf-8", errors="replace"))
+        except Exception:
+            document = None
+        if isinstance(document, dict) and isinstance(document.get("items"), list) and (
+            "version" in document or "feed_url" in document or source.get("type") == "json_feed"
+        ):
+            return parse_json_feed_items(document, source)
     feed = feedparser.parse(data)
     entries = feed.get("entries") or []
     if not entries:
@@ -573,6 +633,8 @@ def fetch_source(
     source_type = source["type"]
     if source_type in ("direct_rss", "fetchrss_facebook"):
         return collect_rss(source, config)
+    if source_type == "json_feed":
+        return collect_json_feed(source, config)
     if source_type == "google_news_rss":
         return collect_google_news(source, config, context)
     if source_type == "telegram_public":
