@@ -125,7 +125,7 @@ class NewsFeedScreen extends ConsumerWidget {
 
     final columns = Responsive.gridColumns(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-    final topExtent = (columns > 1 ? 470.0 : 490.0) * textScale;
+    final topExtent = (columns > 1 ? 470.0 : 340.0) * textScale;
     final timelineExtent = (columns == 1 ? 350.0 : 300.0) * textScale;
     final widgets = <Widget>[];
 

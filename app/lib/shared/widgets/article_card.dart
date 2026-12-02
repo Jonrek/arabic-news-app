@@ -57,7 +57,7 @@ class ArticleCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: SizedBox(
-                    height: density == CardDensity.featured ? 172 : 108,
+                    height: density == CardDensity.featured ? 140 : 108,
                     child: AppNetworkImage(
                       url: article.imageUrl!,
                       fit: BoxFit.cover,
@@ -125,7 +125,7 @@ class ArticleCard extends StatelessWidget {
                     theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     featured: density == CardDensity.featured,
                   ),
-                  maxLines: density == CardDensity.featured ? 3 : 2,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],

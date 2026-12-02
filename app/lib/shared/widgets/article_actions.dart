@@ -26,11 +26,13 @@ abstract final class ArticleActions {
   }) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
             ListTile(
               leading: const Icon(Icons.open_in_new),
               title: const Text('فتح في المتصفح'),
@@ -120,8 +122,9 @@ abstract final class ArticleActions {
               },
             ),
           ],
+            ),
+          ),
         ),
-      ),
-    );
+      );
   }
 }

@@ -84,7 +84,7 @@ class _MarketStripState extends ConsumerState<MarketStrip> {
                   currency: currency,
                   unavailableText: 'غير متاح حالياً',
                 ),
-              ] else
+              ] else if (currency != 'USD')
                 _RateGroup(
                   title: 'سعر صرف الدولار (USD/$currency)',
                   available: rates.usdRate > 0,

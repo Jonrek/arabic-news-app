@@ -228,10 +228,8 @@ class _SyncStrip extends StatelessWidget {
       SyncStatus.running => theme.colorScheme.primary,
       SyncStatus.idle => theme.colorScheme.outline,
     };
-        final text = state.status == SyncStatus.success
-        ? (state.message.isEmpty ? 'تم تحديث الأخبار' : state.message)
-        : state.message;
-    if (text.isEmpty) return const SizedBox.shrink();
+    final text = state.message;
+    if (text.trim().isEmpty) return const SizedBox.shrink();
 
     return Container(
       width: double.infinity,
