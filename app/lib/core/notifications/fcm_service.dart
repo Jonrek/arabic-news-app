@@ -1,11 +1,12 @@
 ﻿import 'dart:async';
 
 import 'package:arabic_news/core/notifications/fcm_background.dart';
+import 'package:arabic_news/core/providers/core_providers.dart';
 import 'package:arabic_news/core/providers/settings_providers.dart';
 import 'package:arabic_news/core/router/app_router.dart';
 import 'package:arabic_news/shared/providers/database_providers.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_messaging/firebase_messaging.dart' hide NotificationSettings;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -53,7 +54,9 @@ Duration? _noRetry(int retryCount, Object error) => null;
 
 /// تنسيق FCM: استقبال، حفظ محلي، اشتراكات، وتنقّل عند الضغط.
 class FcmService extends Notifier<FcmRuntimeState> {
+  // ignore: cancel_subscriptions - cancelled in ref.onDispose
   StreamSubscription<RemoteMessage>? _onMessage;
+  // ignore: cancel_subscriptions - cancelled in ref.onDispose
   StreamSubscription<RemoteMessage>? _onMessageOpenedApp;
   bool _listenersReady = false;
   bool _initialMessageHandled = false;
@@ -84,12 +87,12 @@ class FcmService extends Notifier<FcmRuntimeState> {
     if (_listenersReady) return;
     _listenersReady = true;
 
-    _onMessage = FirebaseMessaging.onMessage.listen((message) async {
+    _onMessage = FirebaseMessaging.onMessage.listen((message) async { // ignore: cancel_subscriptions - cancelled in ref.onDispose
       await _saveMessage(message);
     });
 
     _onMessageOpenedApp =
-        FirebaseMessaging.onMessageOpenedApp.listen((message) async {
+        FirebaseMessaging.onMessageOpenedApp.listen((message) async { // ignore: cancel_subscriptions - cancelled in ref.onDispose
       await _handleOpenedMessage(message);
     });
 
@@ -114,6 +117,15 @@ class FcmService extends Notifier<FcmRuntimeState> {
     final notification = appNotificationFromRemoteMessage(message);
     if (notification == null) return;
     try {
+      final prefs = ref.read(preferencesProvider);
+      final enabled = await prefs.getNotificationsEnabled();
+      if (!enabled) return;
+      final category = notification.category;
+      if (category != null && category.isNotEmpty) {
+        final categoryEnabled =
+            await prefs.isNotificationCategoryEnabled(category);
+        if (!categoryEnabled) return;
+      }
       await ref.read(notificationsDaoProvider).save(notification);
     } catch (e) {
       debugPrint('[fcm] save failed: $e');
@@ -125,14 +137,18 @@ class FcmService extends Notifier<FcmRuntimeState> {
     final data = message.data;
     final articleId = (data['article_id'] as String?)?.trim();
     if (articleId != null && articleId.isNotEmpty) {
-      ref.read(appRouterProvider).push('/article/$articleId');
+      scheduleMicrotask(() {
+        unawaited(ref.read(appRouterProvider).push('/article/$articleId'));
+      });
       return;
     }
     final link = (data['link'] as String?)?.trim();
     if (link != null && link.isNotEmpty) {
       // الروابط الخارجية تُفتح من شاشة الإشعارات؛ عند الضغط من النظام
       // نوجّه المستخدم لمركز الإشعارات حيث يمكن فتح الرابط بأمان.
-      ref.read(appRouterProvider).push('/notifications');
+      scheduleMicrotask(() {
+        unawaited(ref.read(appRouterProvider).push('/notifications'));
+      });
     }
   }
 
@@ -194,7 +210,7 @@ class FcmService extends Notifier<FcmRuntimeState> {
 /// مزوّد تهيئة يُراقَب من واجهة التطبيق لتشغيل مستمعات FCM عند الجاهزية.
 final Provider<void> fcmBootstrapProvider = Provider<void>((ref) {
   final service = ref.read(fcmServiceProvider.notifier);
-  unawaited(service.ensureInitialized());
+  Future<void>.microtask(service.ensureInitialized);
   ref.listen(notificationSettingsProvider, (_, _) {
     unawaited(service.syncSubscriptions());
   });

@@ -7,7 +7,7 @@ import 'package:arabic_news/features/market/domain/market_rates.dart';
 import 'package:arabic_news/features/sync/application/sync_controller.dart';
 import 'package:arabic_news/shared/presentation/responsive.dart';
 import 'package:arabic_news/shared/providers/database_providers.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_messaging/firebase_messaging.dart' show AuthorizationStatus;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -198,7 +198,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 leading: Icon(Icons.info_outline),
                 title: Text('التسليم الفوري'),
                 subtitle: Text(
-                  'يتطلب تهيئة Firebase وFCM في نسخة النشر. التطبيق لا يدّعي وصول إشعارات لم تُهيَّأ بعد.',
+                  'يستخدم Firebase Cloud Messaging على Android عند منح إذن النظام. لا يُطلب الإذن تلقائياً عند أول تشغيل، ويمكن مراجعة الإشعارات محلياً من المركز.',
                 ),
               ),
             ],
@@ -377,6 +377,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final notifier = ref.read(notificationSettingsProvider.notifier);
     if (!value) {
       await notifier.setEnabled(false);
+      await ref.read(fcmServiceProvider.notifier).syncSubscriptions();
       return;
     }
     final current = ref.read(notificationSettingsProvider).value ??
@@ -389,7 +390,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           content: const Text(
             'ستُستخدم الإشعارات لتنبيهك بالأخبار العاجلة والتصنيفات التي تختارها فقط. '
             'سجل الإشعارات يُخزَّن محلياً على جهازك، ولا نرسل بياناتك إلى أي خادم. '
-            'التسليم الفوري يتطلب منح إذن النظام عند تهيئة Firebase في نسخة النشر.',
+            'عند الموافقة سيطلب النظام إذن الإشعارات للتسليم الفوري عبر Firebase.',
           ),
           actions: <Widget>[
             TextButton(
@@ -407,6 +408,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await notifier.markPermissionExplained();
     }
     await notifier.setEnabled(true);
+    final status = await ref
+        .read(fcmServiceProvider.notifier)
+        .requestPermissionAfterExplanation();
+    if (!mounted) return;
+    if (status == AuthorizationStatus.denied ||
+        status == AuthorizationStatus.notDetermined) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تم حفظ تفضيل الإشعارات، لكن إذن النظام غير ممنوح حالياً. يمكن تفعيله لاحقاً من إعدادات الجهاز.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _chooseNotificationCategories(List<String> categories) async {

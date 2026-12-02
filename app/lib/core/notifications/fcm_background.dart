@@ -1,10 +1,12 @@
-﻿import 'package:arabic_news/core/database/app_database.dart';
+﻿import 'package:arabic_news/core/database/app_database.dart' as db;
 import 'package:arabic_news/core/database/daos/notifications_dao.dart';
+import 'package:arabic_news/core/preferences/app_preferences.dart';
 import 'package:arabic_news/firebase_options.dart';
 import 'package:arabic_news/shared/models/app_notification.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// معالج رسائل FCM في الخلفية/الحالة المنتهية.
 ///
@@ -26,14 +28,29 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final notification = appNotificationFromRemoteMessage(message);
   if (notification == null) return;
 
-  AppDatabase? db;
   try {
-    db = AppDatabase();
-    await NotificationsDao(db).save(notification);
+    final prefs = AppPreferences(SharedPreferencesAsync());
+    final enabled = await prefs.getNotificationsEnabled();
+    if (!enabled) return;
+    final category = notification.category;
+    if (category != null && category.isNotEmpty) {
+      final categoryEnabled =
+          await prefs.isNotificationCategoryEnabled(category);
+      if (!categoryEnabled) return;
+    }
+  } catch (e) {
+    debugPrint('[fcm] background preference check failed: $e');
+    return;
+  }
+
+  db.AppDatabase? database;
+  try {
+    database = db.AppDatabase();
+    await NotificationsDao(database).save(notification);
   } catch (e) {
     debugPrint('[fcm] background save failed: $e');
   } finally {
-    await db?.close();
+    await database?.close();
   }
 }
 
@@ -64,8 +81,8 @@ AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
       message.sentTime?.toUtc() ??
       DateTime.now().toUtc();
 
-  String? clean(String? value) {
-    final v = value?.trim();
+  String? clean(Object? value) {
+    final v = value?.toString().trim();
     return (v == null || v.isEmpty) ? null : v;
   }
 

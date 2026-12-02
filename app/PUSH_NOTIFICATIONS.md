@@ -2,66 +2,56 @@
 
 آخر تحديث: 2026-12-02
 
-## ما هو مكتمل ومختبَر
+## ما هو مكتمل
 
 | العنصر | الحالة | المكان |
 |---|---|---|
-| مركز إشعارات محلي (Drift) | مكتمل | `lib/core/database/tables.drift` + `daos/notifications_dao.dart` |
-| عدّاد غير المقروء + شارة في الشريط | مكتمل | `lib/shared/presentation/app_shell.dart` |
-| شاشة الإشعارات: قراءة/تعليم الكل/مسح | مكتمل | `lib/features/notifications/presentation/notifications_screen.dart` |
-| فتح الخبر عند النقر | مكتمل | نفس الشاشة (article_id أو رابط خارجي) |
-| شرح الإذن قبل التفعيل | مكتمل | `lib/features/settings/presentation/settings_screen.dart` |
-| تفضيلات التصنيفات | مكتملة | `app_preferences.dart` + شاشة الإعدادات |
-| إخفاء الإشعارات افتراضياً | مكتمل | `NotificationSettings.defaults` |
-| أداة إرسال FCM (dry-run افتراضي) | مكتملة ومختبَرة | `backend/tools/send_notification.py` |
-| Workflow يدوي `workflow_dispatch` | مكتمل | `.github/workflows/send_notification.yml` |
-| إرسال عاجل تلقائي محمي | مكتمل ومُعطَّل افتراضياً | `fetch_and_publish.yml` + `ENABLE_BREAKING_NOTIFICATIONS` |
+| `google-services.json` (Android) | موجود ومتحقق | `android/app/google-services.json` |
+| Google Services Gradle plugin | مضاف | `android/settings.gradle.kts`, `android/app/build.gradle.kts` |
+| `firebase_core` + `firebase_messaging` | مضافان | `pubspec.yaml` |
+| `firebase_options.dart` (Android) | مُنشأ | `lib/firebase_options.dart` |
+| تهيئة Firebase عند الإقلاع | مكتملة داخل `try/catch` | `lib/main.dart` |
+| معالج خلفية FCM | مكتمل | `lib/core/notifications/fcm_background.dart` |
+| خدمة FCM (مقدمة/خلفية/ضغط/اشتراكات) | مكتملة | `lib/core/notifications/fcm_service.dart` |
+| حفظ رسائل FCM في Drift | مكتمل | `NotificationsDao.save` + تحويل RemoteMessage |
+| طلب إذن النظام بعد شرح الإعدادات | مكتمل | `lib/features/settings/presentation/settings_screen.dart` |
+| عدم طلب الإذن عند أول تشغيل | مؤكد | لا استدعاء طلب إذن خارج تدفق التفعيل |
+| مركز إشعارات محلي | مكتمل | `tables.drift` + DAO + شاشة الإشعارات |
+| إذن Android 13+ | مضاف | `android/app/src/main/AndroidManifest.xml` (`POST_NOTIFICATIONS`) |
 
-## ما لم يُنفَّذ بعد (بصراحة)
+## سلوك الاستقبال
 
-**استقبال FCM داخل تطبيق Flutter غير مهيأ وغير مختبَر.** لا يوجد
-`google-services.json` ولا إعداد Firebase Web ولا VAPID key ولا حساب خدمة،
-لذلك لم تُضَف حزم FlutterFire ولم يُدَّعَ أن الدفع الفوري يعمل.
+- **المقدمة (`onMessage`)**: تُحوّل الرسالة إلى `AppNotification` وتُحفظ في Drift.
+- **الخلفية/المنتهية (معالج الخلفية)**: يهيّئ Firebase في isolate الخلفية، يحفظ الإشعار في Drift، ثم يغلق الاتصال.
+- **الضغط على الإشعار (`onMessageOpenedApp` / `getInitialMessage`)**: يحفظ الإشعار (idempotent) ثم ينتقل إلى `/article/<id>` إن وجد `article_id`، وإلا إلى مركز الإشعارات عند وجود رابط.
+- **الاشتراك**: عند تفعيل الإشعارات يشترك التطبيق في topic `news_all`؛ عند التعطيل يلغي الاشتراك.
 
-ما يعمل الآن فعلياً:
-- كل إشعار يصل التطبيق (أو يُنشأ محلياً) يُحفظ في مركز الإشعارات المحلي.
-- الإرسال الفعلي من الخادم عبر FCM HTTP v1 يعمل فقط عند ضبط حساب الخدمة.
-- الأداة ترفض الإرسال بدل ادّعاء النجاح عند غياب المفاتيح.
+## ما بقي في Firebase Console / النشر
 
-## خطوات التهيئة الكاملة (عند توفر بيانات Firebase)
+1. **Cloud Messaging API (V1)**: تأكد أنه مفعّل في مشروع Firebase/Google Cloud للمشروع `arabic-news-app-51356`.
+2. **حساب خدمة للإرسال**: أنشئ/نزّل Service Account JSON وضعه في GitHub Secret `FCM_SERVICE_ACCOUNT_JSON` (لا تضعه في المستودع).
+3. **اختبار إرسال حقيقي**: استخدم `backend/tools/send_notification.py` مع `--dry-run` أولاً، ثم إرسالًا يدويًا محدودًا بعد ضبط السر. لا ترسل إشعارات جماعية أثناء الاختبار.
+4. **iOS/Web**: غير مهيأين في هذا التغيير. إعداد Web يتطلب `firebase_options` للويب و`firebase-messaging-sw.js` وVAPID key.
+5. **التحقق على جهاز Android حقيقي/محاكي مع خدمات Google Play**: مطلوب للتأكد من استلام FCM فعليًا؛ لم يُنفذ هنا.
 
-1. أنشئ مشروع Firebase وأضف تطبيق Android (package name الحالي) وتطبيق Web.
-2. ضع `app/android/app/google-services.json`.
-3. أضف `firebase_core` و`firebase_messaging` إلى `app/pubspec.yaml`
-   (لا تُضَف قبل توفر الإعدادات، لأن التطبيق يفشل عند الإقلاع بدونها).
-4. أضف خدمة استقبال:
-   - `Firebase.initializeApp()` داخل `try/catch` مع تعطيل واضح عند الفشل.
-   - طلب الإذن **بعد** شرح الشاشة الحالي، وليس عند أول إقلاع.
-   - `onMessage` → حفظ في `NotificationsDao`.
-   - `onMessageOpenedApp` / `getInitialMessage` → `context.push('/article/<id>')`.
-   - الاشتراك في مواضيع التصنيفات (`news_all`, `news_breaking`, ...) بحسب
-     `NotificationSettings`.
-5. أضف `firebase-messaging-sw.js` في `app/web/` مع إعداد Web.
-6. في GitHub:
-   - Secret: `FCM_SERVICE_ACCOUNT_JSON` (محتوى JSON لحساب الخدمة).
-   - Variable: `ENABLE_BREAKING_NOTIFICATIONS=true` عند الرغبة في الإرسال التلقائي.
-   - Variable اختياري: `BREAKING_NOTIFICATION_THRESHOLD` (افتراضي 9).
+## ضوابط الأمان
 
-## ضوابط الأمان المطبَّقة
-
-- لا رموز FCM ولا مفاتيح في `public_data`.
-- لا واجهة API عامة لتسجيل الرموز أو الإرسال؛ الإرسال من GitHub Actions فقط.
-- الإرسال عبر topic وليس عبر جدول رموز أجهزة.
-- `dry-run` افتراضي في كل مسارات الإرسال اليدوي.
-- منع تكرار الخبر العاجل عبر ملف حالة محفوظ في cache، و`--force` لإعادة الإرسال صراحةً.
-- لا تُطبع أسرار أو رموز وصول في السجلات.
+- لا تُطبع مفاتيح/أسرار في السجلات.
+- لا يوجد إرسال جماعي تلقائي في هذا التغيير.
+- الإشعارات تُحفظ محليًا في Drift؛ لا تُرسل بيانات اهتمام إضافية للخادم.
+- طلب إذن النظام يحدث فقط بعد شرح الفائدة وموافقة المستخدم.
 
 ## التحقق المحلي
 
 ```powershell
-cd "D:\open code project\flutter broject\app news"
-python -m unittest backend.tests.test_send_notification -v
+cd "D:\open code project\flutter broject\app news\app"
+flutter analyze
+flutter test
+```
 
-# معاينة فقط، لا تحتاج مفاتيح
+لإرسال تجريبي من الخلفية (معاينة فقط، بدون مفاتيح):
+
+```powershell
+cd "D:\open code project\flutter broject\app news"
 python backend/tools/send_notification.py --title "اختبار" --body "نص" --dry-run
 ```
