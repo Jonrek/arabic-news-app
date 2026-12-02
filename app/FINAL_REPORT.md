@@ -43,6 +43,13 @@
 - **PWA manifest:** الاسم والوصف والألوان صارت عربية/مطابقة لهوية التطبيق.
 - **أثر اتجاه HTML على أدوات الوصول (RTL):** وراثة `dir="rtl"` من `<html>` كانت تُزيح عُقد Flutter في شجرة الوصولية (semantics) إلى الجهة البعيدة خارج الشاشة، فيفشل النقر عبر أدوات الوصول. صار توجيه `direction: ltr` يُطبَّق فقط على حاويات Flutter (`flutter-view`، `flt-glass-pane`، `flt-semantics-host`) مع بقاء اتجاه المستند `rtl`.
 
+### إصلاحات أُجريت في مرحلة التطوير الحالية (2026-12-02)
+
+- **بانر «تم تحديث الأخبار»:** سبب الظهور المستمر كان في `app_shell.dart` (`_SyncStrip`) — عند نجاح المزامنة دون تغييرات (أو عند استجابة `304`) كان النص فارغاً وبالتالي كان يُستبدل تلقائياً بـ «تم تحديث الأخبار». الآن يُظهر البانر/الـ SnackBar فقط عند وجود رسالة حقيقية (تغييرات فعلية أو خطأ)، ويتوقف الظهور تماماً عند عدم وجود تغييرات.
+- **ارتفاع بطاقة الخبر على الهاتف:** أُخفضت صورة البطاقة المميزة (Featured) من 172px إلى 140px، وصرّحت الملخص بسطرين كحد أقصى بدل ثلاثة، وقلّلت الارتفاع المحدد للشبكة (النافذة الواحدة) من 490 إلى 340px — ضمن نطاق الهدف (330–380px).
+- **قائمة إجراءات الخبر:** أُضيف `isScrollControlled` + `SingleChildScrollView` داخل الـ BottomSheet حتى لا يتداخل المحتوى على الشاشات الصغيرة.
+- **أسعار العملات:** أُخفي مجموعة «سعر صرف الدولار» عند اختيار عملة المستخدم `USD` (كانت تعرض `USD/USD` وقيمة `1` وهو أمر غير مفيد).
+
 ---
 
 ## 3) تعديلات خارج `app/` ومبرراتها
@@ -78,6 +85,7 @@
 | `flutter build web --release --no-web-resources-cdn` | ✅ نجح (`√ Built build\web`) |
 | فحص المصادر الحقيقية | 27 ناجحاً / 5 فاشلاً (التفاصيل أدناه) |
 | `GitHub Actions / CI` (`.github/workflows/ci.yml`) | ⚠️ **فشل بدء التشغيل** — سبب من مسار GitHub نفسه: «The job was not started because recent account payments have failed or your spending limit needs to be increased». تعذّر تنفيذ أي خطوة (Flutter/Backend) بسبب حالة فوترة/حد إنفاق على حساب **Jonrek**؛ أي أن ملف الـ workflow **صالح**، المشكلة محسوبية وليست خطأً في الكود. |
+| إعادة الفحص بعد إصلاحات المرحلة الحالية (Phase 3/4/5/6) | ✅ `flutter analyze` → No issues · `flutter test` → **59/59** · `flutter build web --release --no-web-resources-cdn` → نجح · Playwright QA → **0 console/pageErrors/failed** · JSON الستة `200 application/json` |
 
 ### المصادر الفاشلة (بدون تجاوز)
 
@@ -143,10 +151,12 @@
    - `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID` (Secrets).
    - `CLOUDFLARE_PAGES_PROJECT` و`PUBLIC_DATA_BASE_URL` (Variables).
    - بعد ضبطها: تشغيل `Fetch and Publish News` والتحقق من `application/json` وCORS فعلياً.
+- **إشعارات Web:** غير مكتملة — تتطلب إعداد Web App في Firebase + VAPID + Service Worker؛ لم يُنفَّذ الاختبار بعد.
 2. **Firebase / FCM**
    - `google-services.json` (Android)، إعداد Firebase Web، مفتاح VAPID.
    - `FCM_SERVICE_ACCOUNT_JSON` في Secrets (لا يُرفع للمستودع).
-   - **مطلوب أيضاً برمجة استقبال FCM داخل التطبيق** (`firebase_messaging` + Service Worker) — غير منفّذة في هذه الجولة؛ مركز الإشعارات المحلي جاهز لكن لا يدّعي استقبالاً لم يُهيَّأ.
+   - **مرحلة جاهزة (عميل):** أُضيف `firebase_core` + `firebase_messaging`، وأذونات/قنوات (`news_default`, `news_breaking`)، معالج خلفي، استلام/فتح/مزامنة topic (`news_all`)، تخزين محلي في Drift، وشرح إذن قبل الطلب.
+   - **ما زال مطلوباً:** عرض الإشعار في Notification Shade عند التسليم الفعلي (Service Account + إرسال)، وعرض foreground عبر `onMessage`، واختبار Android فعلي (لا جهاز متصل في هذه البيئة).
 3. **تدوير PAT المكشوف** من إعدادات GitHub يدوياً.
 4. **توقيع Android** (keystore وSecrets) — مؤجل مع مرحلة ملف التثبيت.
 
@@ -159,6 +169,19 @@
 - عند تعذّر جلب الذهب تُعرض آخر أسعار محفوظة أو رسالة تعذّر — لا تُلفَّق قيمة.
 - `flutter build web` يصدر تحذيراً غير قاتل بشأن Wasm (من `flutter_secure_storage_web`) وتحذير خط `CupertinoIcons`؛ البناء ناجح.
 - لا يوجد تكامل FCM في العميل، ولا نشر Cloudflare — كما هو موضّح أعلاه.
+
+### تحديثات مرحلة التطوير الحالية (2026-12-02)
+
+- **بانر المزامنة:** أُصلح ظهور «تم تحديث الأخبار» عند عدم وجود تغييرات/استجابة `304`.
+- **بطاقة الخبر:** أُخفضت صورة Featured إلى 140px وصرّحت الملخص بسطرين، وقلّل الارتفاع الافتراضي للشبكة إلى 340px على الهاتف.
+- **قائمة الإجراءات:** أُضيف التمرير الآمن للـ BottomSheet.
+- **الأسعار:** أُخفي «سعر صرف الدولار (USD/USD)» عند اختيار عملة `USD`.
+
+### حالة بناء APK في هذه الجولة
+
+- `flutter build apk --debug` **فشل** بسبب تعذّر حل plugin `com.android.application:9.0.1` عبر Gradle في هذه البيئة (المصدر: Google / Gradle Central). السبب بيئياً/شبكياً، وليس خطأ كود.
+- لا جهاز Android متصل (`adb devices` → لا يوجد).
+- البناء متوقع: `app/build/app/outputs/flutter-apk/app-debug.apk`.
 
 ---
 
@@ -187,3 +210,10 @@ flutter build web --release --no-web-resources-cdn \
 ## 10) الخطوة التالية
 
 توقف العمل هنا بانتظار طلب صريح لمرحلة **إنشاء ملف التثبيت (APK/AAB)**. أي نشر إنتاجي يحتاج أولاً إلى بنود القسم 7.
+
+### تحديث بعد مرحلة «تطوير وتحسين تجربة الاستخدام + إنشاء APK» (2026-12-02)
+
+- أُنجزت إصلاحات تجربة الاستخدام الأساسية (بانر المزامنة، بطاقة الخبر، قائمة الإجراءات، أسعار العملات).
+- أُعيد تنفيذ فحص QA على بناء Web جديد: **بدون أخطاء**.
+- **فشل بناء `flutter build apk --debug`** في هذه البيئة (تعذّر حل plugin Android Gradle `9.0.1` عبر Gradle) — البناء لم يُسلَّم بعد.
+- المتطلبات الخارجية المتبقية: Cloudflare token، FCM Service Account/VAPID/Web push، تدوير PAT، توقيع Android — وجميعها غير مكتملة.
