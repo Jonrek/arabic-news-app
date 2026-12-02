@@ -26,6 +26,11 @@ class AppPreferences {
   static const String _locationCountry = 'location_country';
   static const String _locationCity = 'location_city';
   static const String _locationFromDevice = 'location_from_device';
+  static const String _notificationsEnabled = 'notifications_enabled';
+  static const String _notificationPermissionExplained =
+      'notification_permission_explained';
+  static const String _notificationDisabledCategories =
+      'notification_disabled_categories';
 
   Future<ThemeMode> getThemeMode() async {
     final raw = await _store.getInt(_themeMode);
@@ -165,6 +170,49 @@ class AppPreferences {
   Future<void> setLocationFromDevice(bool value) =>
       _store.setBool(_locationFromDevice, value);
 
+  /// الإشعارات معطّلة افتراضياً حتى يشرح التطبيق الفائدة ويطلب الموافقة.
+  Future<bool> getNotificationsEnabled() async =>
+      await _store.getBool(_notificationsEnabled) ?? false;
+
+  Future<void> setNotificationsEnabled(bool value) =>
+      _store.setBool(_notificationsEnabled, value);
+
+  Future<bool> getNotificationPermissionExplained() async =>
+      await _store.getBool(_notificationPermissionExplained) ?? false;
+
+  Future<void> setNotificationPermissionExplained(bool value) =>
+      _store.setBool(_notificationPermissionExplained, value);
+
+  Future<Set<String>> getDisabledNotificationCategories() async {
+    final raw = await _store.getStringList(_notificationDisabledCategories);
+    return (raw ?? const <String>[]).toSet();
+  }
+
+  Future<void> setDisabledNotificationCategories(Set<String> values) =>
+      _store.setStringList(
+        _notificationDisabledCategories,
+        values.toList(growable: false)..sort(),
+      );
+
+  Future<bool> isNotificationCategoryEnabled(String category) async {
+    final disabled = await getDisabledNotificationCategories();
+    return !disabled.contains(category);
+  }
+
+  Future<void> setNotificationCategoryEnabled(
+    String category,
+    bool enabled,
+  ) async {
+    final disabled = await getDisabledNotificationCategories();
+    final updated = <String>{...disabled};
+    if (enabled) {
+      updated.remove(category);
+    } else {
+      updated.add(category);
+    }
+    await setDisabledNotificationCategories(updated);
+  }
+
   /// مسح بيانات البحث المؤقتة فقط (لا تمس المحفوظات ولا الأوزان).
   Future<void> clearTransientSearchData() =>
       _store.remove(_recentSearches);
@@ -180,6 +228,9 @@ class AppPreferences {
       setLocationCountry(null),
       setLocationCity(null),
       setLocationFromDevice(false),
+      setNotificationsEnabled(false),
+      setNotificationPermissionExplained(false),
+      setDisabledNotificationCategories(<String>{}),
       clearTransientSearchData(),
     ]);
   }

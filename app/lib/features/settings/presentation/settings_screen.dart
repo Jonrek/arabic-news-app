@@ -1,3 +1,4 @@
+import 'package:arabic_news/core/notifications/fcm_service.dart';
 import 'package:arabic_news/core/providers/settings_providers.dart';
 import 'package:arabic_news/core/theme/app_colors.dart';
 import 'package:arabic_news/features/config/application/config_providers.dart';
@@ -6,6 +7,7 @@ import 'package:arabic_news/features/market/domain/market_rates.dart';
 import 'package:arabic_news/features/sync/application/sync_controller.dart';
 import 'package:arabic_news/shared/presentation/responsive.dart';
 import 'package:arabic_news/shared/providers/database_providers.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sync = ref.watch(syncProvider).value;
     final config = ref.watch(appConfigProvider).value;
     final location = ref.watch(locationProvider).value;
+    final notifications = ref.watch(notificationSettingsProvider).value ??
+        NotificationSettings.defaults;
+    final categories = config?.categories ?? const <String>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -152,6 +157,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .read(locationProvider.notifier)
                       .clearDeviceRegion(),
                 ),
+            ],
+          ),
+          _SettingsSection(
+            title: 'الإشعارات',
+            icon: Icons.notifications_active_outlined,
+            children: <Widget>[
+              SwitchListTile(
+                title: const Text('تفعيل الإشعارات'),
+                subtitle: const Text(
+                  'تنبيهات الأخبار العاجلة والتصنيفات التي تختارها. تُحفظ محلياً في مركز الإشعارات.',
+                ),
+                value: notifications.enabled,
+                onChanged: (value) => _setNotificationsEnabled(value),
+              ),
+              ListTile(
+                leading: const Icon(Icons.tune_outlined),
+                title: const Text('تصنيفات الإشعارات'),
+                subtitle: Text(
+                  categories.isEmpty
+                      ? 'لا توجد تصنيفات متاحة بعد'
+                      : categories
+                          .where(notifications.isCategoryEnabled)
+                          .join('، '),
+                ),
+                trailing: const Icon(Icons.chevron_left),
+                enabled: categories.isNotEmpty,
+                onTap: categories.isEmpty
+                    ? null
+                    : () => _chooseNotificationCategories(categories),
+              ),
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('مركز الإشعارات'),
+                subtitle: const Text('عرض كل الإشعارات السابقة وحالة القراءة'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => context.push('/notifications'),
+              ),
+              const ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('التسليم الفوري'),
+                subtitle: Text(
+                  'يتطلب تهيئة Firebase وFCM في نسخة النشر. التطبيق لا يدّعي وصول إشعارات لم تُهيَّأ بعد.',
+                ),
+              ),
             ],
           ),
           _SettingsSection(
@@ -322,6 +371,82 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref
         .read(locationProvider.notifier)
         .setRegion(code, city: city.isEmpty ? null : city);
+  }
+
+  Future<void> _setNotificationsEnabled(bool value) async {
+    final notifier = ref.read(notificationSettingsProvider.notifier);
+    if (!value) {
+      await notifier.setEnabled(false);
+      return;
+    }
+    final current = ref.read(notificationSettingsProvider).value ??
+        NotificationSettings.defaults;
+    if (!current.permissionExplained) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('قبل تفعيل الإشعارات'),
+          content: const Text(
+            'ستُستخدم الإشعارات لتنبيهك بالأخبار العاجلة والتصنيفات التي تختارها فقط. '
+            'سجل الإشعارات يُخزَّن محلياً على جهازك، ولا نرسل بياناتك إلى أي خادم. '
+            'التسليم الفوري يتطلب منح إذن النظام عند تهيئة Firebase في نسخة النشر.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('ليس الآن'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('موافق، فعّل'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      await notifier.markPermissionExplained();
+    }
+    await notifier.setEnabled(true);
+  }
+
+  Future<void> _chooseNotificationCategories(List<String> categories) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final live = ref.read(notificationSettingsProvider).value ??
+              NotificationSettings.defaults;
+          return AlertDialog(
+            title: const Text('تصنيفات الإشعارات'),
+            content: SizedBox(
+              width: 360,
+              child: ListView(
+                shrinkWrap: true,
+                children: <Widget>[
+                  for (final category in categories)
+                    SwitchListTile(
+                      title: Text(category),
+                      value: !live.disabledCategories.contains(category),
+                      onChanged: (enabled) async {
+                        await ref
+                            .read(notificationSettingsProvider.notifier)
+                            .setCategoryEnabled(category, enabled);
+                        setDialogState(() {});
+                      },
+                    ),
+                ],
+              ),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('تم'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _resetAll() async {

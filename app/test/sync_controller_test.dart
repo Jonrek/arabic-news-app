@@ -40,13 +40,13 @@ Map<String, dynamic> _latest({int n = 1}) => {
   'generated_at': '2026-11-29T10:00:00Z',
   'articles': List.generate(n, (i) => {
     'id': 'a$i',
-    'title': '??? $i',
-    'summary_ar': '????',
+    'title': 'خبر تجريبي $i',
+    'summary_ar': 'ملخص تجريبي',
     'url': 'https://example.com/$i',
     'source_id': 's1',
-    'source_name': '????',
+    'source_name': 'مصدر تجريبي',
     'source_type': 'direct_rss',
-    'category': '?????',
+    'category': 'سياسة',
     'importance_score': 5,
     'published_at': '2026-11-29T10:00:00Z',
     'fetched_at': '2026-11-29T10:00:00Z',
@@ -55,9 +55,9 @@ Map<String, dynamic> _latest({int n = 1}) => {
 
 Map<String, dynamic> _social() => {'schema_version': 1, 'generated_at': '2026-11-29T10:00:00Z', 'social': <Object>[]};
 Map<String, dynamic> _meta() => {'schema_version': 1, 'last_updated_utc': '2026-11-29T10:00:00Z', 'run_status': 'success', 'total_articles': 1, 'new_articles': 1, 'classified_articles': 1, 'fallback_articles': 0, 'social_posts': 0, 'successful_sources': 1, 'failed_sources': 0, 'ai_provider_usage': <String, int>{}};
-Map<String, dynamic> _appConfig() => {'schema_version': 1, 'config_version': 1, 'updated_at': '2026-11-29T10:00:00Z', 'refresh_interval_minutes': 30, 'min_importance_score': 2, 'features': {'social_feed': true, 'bookmarks': true, 'personalization': true, 'priority_keywords': true}, 'categories': ['?????'], 'announcements': {'enabled': false, 'message_ar': ''}};
+Map<String, dynamic> _appConfig() => {'schema_version': 1, 'config_version': 1, 'updated_at': '2026-11-29T10:00:00Z', 'refresh_interval_minutes': 30, 'min_importance_score': 2, 'features': {'social_feed': true, 'bookmarks': true, 'personalization': true, 'priority_keywords': true}, 'categories': ['سياسة'], 'announcements': {'enabled': false, 'message_ar': ''}};
 Map<String, dynamic> _ads() => {'schema_version': 1, 'enabled': false, 'provider': 'none', 'placements': {'home_feed': false, 'article_between_items': false, 'social_feed': false}, 'frequency': {'show_after_articles': 8}};
-Map<String, dynamic> _sources() => {'schema_version': 1, 'sources': [ {'source_id': 's1', 'name': '????', 'type': 'direct_rss', 'enabled': true, 'url': 'https://example.com/rss', 'region': 'QA', 'language': 'ar'} ]};
+Map<String, dynamic> _sources() => {'schema_version': 1, 'sources': [ {'source_id': 's1', 'name': 'مصدر تجريبي', 'type': 'direct_rss', 'enabled': true, 'url': 'https://example.com/rss', 'region': 'QA', 'language': 'ar'} ]};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

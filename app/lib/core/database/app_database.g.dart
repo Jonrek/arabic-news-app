@@ -26,6 +26,17 @@ class Articles extends Table with TableInfo<Articles, Article> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _titleOriginalMeta = const VerificationMeta(
+    'titleOriginal',
+  );
+  late final GeneratedColumn<String> titleOriginal = GeneratedColumn<String>(
+    'title_original',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   static const VerificationMeta _summaryMeta = const VerificationMeta(
     'summary',
   );
@@ -38,6 +49,17 @@ class Articles extends Table with TableInfo<Articles, Article> {
     $customConstraints: 'NOT NULL DEFAULT \'\'',
     defaultValue: const CustomExpression('\'\''),
   );
+  static const VerificationMeta _summaryOriginalMeta = const VerificationMeta(
+    'summaryOriginal',
+  );
+  late final GeneratedColumn<String> summaryOriginal = GeneratedColumn<String>(
+    'summary_original',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   static const VerificationMeta _contentMeta = const VerificationMeta(
     'content',
   );
@@ -49,6 +71,71 @@ class Articles extends Table with TableInfo<Articles, Article> {
     requiredDuringInsert: false,
     $customConstraints: 'NOT NULL DEFAULT \'\'',
     defaultValue: const CustomExpression('\'\''),
+  );
+  static const VerificationMeta _editorialTitleMeta = const VerificationMeta(
+    'editorialTitle',
+  );
+  late final GeneratedColumn<String> editorialTitle = GeneratedColumn<String>(
+    'editorial_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _editorialSummaryMeta = const VerificationMeta(
+    'editorialSummary',
+  );
+  late final GeneratedColumn<String> editorialSummary = GeneratedColumn<String>(
+    'editorial_summary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _editorialStyleMeta = const VerificationMeta(
+    'editorialStyle',
+  );
+  late final GeneratedColumn<String> editorialStyle = GeneratedColumn<String>(
+    'editorial_style',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _editorialStatusMeta = const VerificationMeta(
+    'editorialStatus',
+  );
+  late final GeneratedColumn<String> editorialStatus = GeneratedColumn<String>(
+    'editorial_status',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _editorialUpdatedAtMeta =
+      const VerificationMeta('editorialUpdatedAt');
+  late final GeneratedColumn<int> editorialUpdatedAt = GeneratedColumn<int>(
+    'editorial_updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _languageMeta = const VerificationMeta(
+    'language',
+  );
+  late final GeneratedColumn<String> language = GeneratedColumn<String>(
+    'language',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
   );
   static const VerificationMeta _urlMeta = const VerificationMeta('url');
   late final GeneratedColumn<String> url = GeneratedColumn<String>(
@@ -174,8 +261,16 @@ class Articles extends Table with TableInfo<Articles, Article> {
   List<GeneratedColumn> get $columns => [
     id,
     title,
+    titleOriginal,
     summary,
+    summaryOriginal,
     content,
+    editorialTitle,
+    editorialSummary,
+    editorialStyle,
+    editorialStatus,
+    editorialUpdatedAt,
+    language,
     url,
     imageUrl,
     sourceId,
@@ -213,16 +308,85 @@ class Articles extends Table with TableInfo<Articles, Article> {
     } else if (isInserting) {
       context.missing(_titleMeta);
     }
+    if (data.containsKey('title_original')) {
+      context.handle(
+        _titleOriginalMeta,
+        titleOriginal.isAcceptableOrUnknown(
+          data['title_original']!,
+          _titleOriginalMeta,
+        ),
+      );
+    }
     if (data.containsKey('summary')) {
       context.handle(
         _summaryMeta,
         summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
       );
     }
+    if (data.containsKey('summary_original')) {
+      context.handle(
+        _summaryOriginalMeta,
+        summaryOriginal.isAcceptableOrUnknown(
+          data['summary_original']!,
+          _summaryOriginalMeta,
+        ),
+      );
+    }
     if (data.containsKey('content')) {
       context.handle(
         _contentMeta,
         content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    }
+    if (data.containsKey('editorial_title')) {
+      context.handle(
+        _editorialTitleMeta,
+        editorialTitle.isAcceptableOrUnknown(
+          data['editorial_title']!,
+          _editorialTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('editorial_summary')) {
+      context.handle(
+        _editorialSummaryMeta,
+        editorialSummary.isAcceptableOrUnknown(
+          data['editorial_summary']!,
+          _editorialSummaryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('editorial_style')) {
+      context.handle(
+        _editorialStyleMeta,
+        editorialStyle.isAcceptableOrUnknown(
+          data['editorial_style']!,
+          _editorialStyleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('editorial_status')) {
+      context.handle(
+        _editorialStatusMeta,
+        editorialStatus.isAcceptableOrUnknown(
+          data['editorial_status']!,
+          _editorialStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('editorial_updated_at')) {
+      context.handle(
+        _editorialUpdatedAtMeta,
+        editorialUpdatedAt.isAcceptableOrUnknown(
+          data['editorial_updated_at']!,
+          _editorialUpdatedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('language')) {
+      context.handle(
+        _languageMeta,
+        language.isAcceptableOrUnknown(data['language']!, _languageMeta),
       );
     }
     if (data.containsKey('url')) {
@@ -331,14 +495,46 @@ class Articles extends Table with TableInfo<Articles, Article> {
         DriftSqlType.string,
         data['${effectivePrefix}title'],
       )!,
+      titleOriginal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title_original'],
+      ),
       summary: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}summary'],
       )!,
+      summaryOriginal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary_original'],
+      ),
       content: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}content'],
       )!,
+      editorialTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}editorial_title'],
+      ),
+      editorialSummary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}editorial_summary'],
+      ),
+      editorialStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}editorial_style'],
+      ),
+      editorialStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}editorial_status'],
+      ),
+      editorialUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}editorial_updated_at'],
+      ),
+      language: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}language'],
+      ),
       url: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}url'],
@@ -398,8 +594,16 @@ class Articles extends Table with TableInfo<Articles, Article> {
 class Article extends DataClass implements Insertable<Article> {
   final String id;
   final String title;
+  final String? titleOriginal;
   final String summary;
+  final String? summaryOriginal;
   final String content;
+  final String? editorialTitle;
+  final String? editorialSummary;
+  final String? editorialStyle;
+  final String? editorialStatus;
+  final int? editorialUpdatedAt;
+  final String? language;
   final String url;
   final String? imageUrl;
   final String sourceId;
@@ -414,8 +618,16 @@ class Article extends DataClass implements Insertable<Article> {
   const Article({
     required this.id,
     required this.title,
+    this.titleOriginal,
     required this.summary,
+    this.summaryOriginal,
     required this.content,
+    this.editorialTitle,
+    this.editorialSummary,
+    this.editorialStyle,
+    this.editorialStatus,
+    this.editorialUpdatedAt,
+    this.language,
     required this.url,
     this.imageUrl,
     required this.sourceId,
@@ -433,8 +645,32 @@ class Article extends DataClass implements Insertable<Article> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['title'] = Variable<String>(title);
+    if (!nullToAbsent || titleOriginal != null) {
+      map['title_original'] = Variable<String>(titleOriginal);
+    }
     map['summary'] = Variable<String>(summary);
+    if (!nullToAbsent || summaryOriginal != null) {
+      map['summary_original'] = Variable<String>(summaryOriginal);
+    }
     map['content'] = Variable<String>(content);
+    if (!nullToAbsent || editorialTitle != null) {
+      map['editorial_title'] = Variable<String>(editorialTitle);
+    }
+    if (!nullToAbsent || editorialSummary != null) {
+      map['editorial_summary'] = Variable<String>(editorialSummary);
+    }
+    if (!nullToAbsent || editorialStyle != null) {
+      map['editorial_style'] = Variable<String>(editorialStyle);
+    }
+    if (!nullToAbsent || editorialStatus != null) {
+      map['editorial_status'] = Variable<String>(editorialStatus);
+    }
+    if (!nullToAbsent || editorialUpdatedAt != null) {
+      map['editorial_updated_at'] = Variable<int>(editorialUpdatedAt);
+    }
+    if (!nullToAbsent || language != null) {
+      map['language'] = Variable<String>(language);
+    }
     map['url'] = Variable<String>(url);
     if (!nullToAbsent || imageUrl != null) {
       map['image_url'] = Variable<String>(imageUrl);
@@ -455,8 +691,32 @@ class Article extends DataClass implements Insertable<Article> {
     return ArticlesCompanion(
       id: Value(id),
       title: Value(title),
+      titleOriginal: titleOriginal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(titleOriginal),
       summary: Value(summary),
+      summaryOriginal: summaryOriginal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summaryOriginal),
       content: Value(content),
+      editorialTitle: editorialTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(editorialTitle),
+      editorialSummary: editorialSummary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(editorialSummary),
+      editorialStyle: editorialStyle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(editorialStyle),
+      editorialStatus: editorialStatus == null && nullToAbsent
+          ? const Value.absent()
+          : Value(editorialStatus),
+      editorialUpdatedAt: editorialUpdatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(editorialUpdatedAt),
+      language: language == null && nullToAbsent
+          ? const Value.absent()
+          : Value(language),
       url: Value(url),
       imageUrl: imageUrl == null && nullToAbsent
           ? const Value.absent()
@@ -481,8 +741,18 @@ class Article extends DataClass implements Insertable<Article> {
     return Article(
       id: serializer.fromJson<String>(json['id']),
       title: serializer.fromJson<String>(json['title']),
+      titleOriginal: serializer.fromJson<String?>(json['title_original']),
       summary: serializer.fromJson<String>(json['summary']),
+      summaryOriginal: serializer.fromJson<String?>(json['summary_original']),
       content: serializer.fromJson<String>(json['content']),
+      editorialTitle: serializer.fromJson<String?>(json['editorial_title']),
+      editorialSummary: serializer.fromJson<String?>(json['editorial_summary']),
+      editorialStyle: serializer.fromJson<String?>(json['editorial_style']),
+      editorialStatus: serializer.fromJson<String?>(json['editorial_status']),
+      editorialUpdatedAt: serializer.fromJson<int?>(
+        json['editorial_updated_at'],
+      ),
+      language: serializer.fromJson<String?>(json['language']),
       url: serializer.fromJson<String>(json['url']),
       imageUrl: serializer.fromJson<String?>(json['image_url']),
       sourceId: serializer.fromJson<String>(json['source_id']),
@@ -502,8 +772,16 @@ class Article extends DataClass implements Insertable<Article> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'title': serializer.toJson<String>(title),
+      'title_original': serializer.toJson<String?>(titleOriginal),
       'summary': serializer.toJson<String>(summary),
+      'summary_original': serializer.toJson<String?>(summaryOriginal),
       'content': serializer.toJson<String>(content),
+      'editorial_title': serializer.toJson<String?>(editorialTitle),
+      'editorial_summary': serializer.toJson<String?>(editorialSummary),
+      'editorial_style': serializer.toJson<String?>(editorialStyle),
+      'editorial_status': serializer.toJson<String?>(editorialStatus),
+      'editorial_updated_at': serializer.toJson<int?>(editorialUpdatedAt),
+      'language': serializer.toJson<String?>(language),
       'url': serializer.toJson<String>(url),
       'image_url': serializer.toJson<String?>(imageUrl),
       'source_id': serializer.toJson<String>(sourceId),
@@ -521,8 +799,16 @@ class Article extends DataClass implements Insertable<Article> {
   Article copyWith({
     String? id,
     String? title,
+    Value<String?> titleOriginal = const Value.absent(),
     String? summary,
+    Value<String?> summaryOriginal = const Value.absent(),
     String? content,
+    Value<String?> editorialTitle = const Value.absent(),
+    Value<String?> editorialSummary = const Value.absent(),
+    Value<String?> editorialStyle = const Value.absent(),
+    Value<String?> editorialStatus = const Value.absent(),
+    Value<int?> editorialUpdatedAt = const Value.absent(),
+    Value<String?> language = const Value.absent(),
     String? url,
     Value<String?> imageUrl = const Value.absent(),
     String? sourceId,
@@ -537,8 +823,30 @@ class Article extends DataClass implements Insertable<Article> {
   }) => Article(
     id: id ?? this.id,
     title: title ?? this.title,
+    titleOriginal: titleOriginal.present
+        ? titleOriginal.value
+        : this.titleOriginal,
     summary: summary ?? this.summary,
+    summaryOriginal: summaryOriginal.present
+        ? summaryOriginal.value
+        : this.summaryOriginal,
     content: content ?? this.content,
+    editorialTitle: editorialTitle.present
+        ? editorialTitle.value
+        : this.editorialTitle,
+    editorialSummary: editorialSummary.present
+        ? editorialSummary.value
+        : this.editorialSummary,
+    editorialStyle: editorialStyle.present
+        ? editorialStyle.value
+        : this.editorialStyle,
+    editorialStatus: editorialStatus.present
+        ? editorialStatus.value
+        : this.editorialStatus,
+    editorialUpdatedAt: editorialUpdatedAt.present
+        ? editorialUpdatedAt.value
+        : this.editorialUpdatedAt,
+    language: language.present ? language.value : this.language,
     url: url ?? this.url,
     imageUrl: imageUrl.present ? imageUrl.value : this.imageUrl,
     sourceId: sourceId ?? this.sourceId,
@@ -555,8 +863,30 @@ class Article extends DataClass implements Insertable<Article> {
     return Article(
       id: data.id.present ? data.id.value : this.id,
       title: data.title.present ? data.title.value : this.title,
+      titleOriginal: data.titleOriginal.present
+          ? data.titleOriginal.value
+          : this.titleOriginal,
       summary: data.summary.present ? data.summary.value : this.summary,
+      summaryOriginal: data.summaryOriginal.present
+          ? data.summaryOriginal.value
+          : this.summaryOriginal,
       content: data.content.present ? data.content.value : this.content,
+      editorialTitle: data.editorialTitle.present
+          ? data.editorialTitle.value
+          : this.editorialTitle,
+      editorialSummary: data.editorialSummary.present
+          ? data.editorialSummary.value
+          : this.editorialSummary,
+      editorialStyle: data.editorialStyle.present
+          ? data.editorialStyle.value
+          : this.editorialStyle,
+      editorialStatus: data.editorialStatus.present
+          ? data.editorialStatus.value
+          : this.editorialStatus,
+      editorialUpdatedAt: data.editorialUpdatedAt.present
+          ? data.editorialUpdatedAt.value
+          : this.editorialUpdatedAt,
+      language: data.language.present ? data.language.value : this.language,
       url: data.url.present ? data.url.value : this.url,
       imageUrl: data.imageUrl.present ? data.imageUrl.value : this.imageUrl,
       sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
@@ -586,8 +916,16 @@ class Article extends DataClass implements Insertable<Article> {
     return (StringBuffer('Article(')
           ..write('id: $id, ')
           ..write('title: $title, ')
+          ..write('titleOriginal: $titleOriginal, ')
           ..write('summary: $summary, ')
+          ..write('summaryOriginal: $summaryOriginal, ')
           ..write('content: $content, ')
+          ..write('editorialTitle: $editorialTitle, ')
+          ..write('editorialSummary: $editorialSummary, ')
+          ..write('editorialStyle: $editorialStyle, ')
+          ..write('editorialStatus: $editorialStatus, ')
+          ..write('editorialUpdatedAt: $editorialUpdatedAt, ')
+          ..write('language: $language, ')
           ..write('url: $url, ')
           ..write('imageUrl: $imageUrl, ')
           ..write('sourceId: $sourceId, ')
@@ -604,11 +942,19 @@ class Article extends DataClass implements Insertable<Article> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     title,
+    titleOriginal,
     summary,
+    summaryOriginal,
     content,
+    editorialTitle,
+    editorialSummary,
+    editorialStyle,
+    editorialStatus,
+    editorialUpdatedAt,
+    language,
     url,
     imageUrl,
     sourceId,
@@ -620,15 +966,23 @@ class Article extends DataClass implements Insertable<Article> {
     fetchedAt,
     isBookmarked,
     isRead,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Article &&
           other.id == this.id &&
           other.title == this.title &&
+          other.titleOriginal == this.titleOriginal &&
           other.summary == this.summary &&
+          other.summaryOriginal == this.summaryOriginal &&
           other.content == this.content &&
+          other.editorialTitle == this.editorialTitle &&
+          other.editorialSummary == this.editorialSummary &&
+          other.editorialStyle == this.editorialStyle &&
+          other.editorialStatus == this.editorialStatus &&
+          other.editorialUpdatedAt == this.editorialUpdatedAt &&
+          other.language == this.language &&
           other.url == this.url &&
           other.imageUrl == this.imageUrl &&
           other.sourceId == this.sourceId &&
@@ -645,8 +999,16 @@ class Article extends DataClass implements Insertable<Article> {
 class ArticlesCompanion extends UpdateCompanion<Article> {
   final Value<String> id;
   final Value<String> title;
+  final Value<String?> titleOriginal;
   final Value<String> summary;
+  final Value<String?> summaryOriginal;
   final Value<String> content;
+  final Value<String?> editorialTitle;
+  final Value<String?> editorialSummary;
+  final Value<String?> editorialStyle;
+  final Value<String?> editorialStatus;
+  final Value<int?> editorialUpdatedAt;
+  final Value<String?> language;
   final Value<String> url;
   final Value<String?> imageUrl;
   final Value<String> sourceId;
@@ -662,8 +1024,16 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   const ArticlesCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
+    this.titleOriginal = const Value.absent(),
     this.summary = const Value.absent(),
+    this.summaryOriginal = const Value.absent(),
     this.content = const Value.absent(),
+    this.editorialTitle = const Value.absent(),
+    this.editorialSummary = const Value.absent(),
+    this.editorialStyle = const Value.absent(),
+    this.editorialStatus = const Value.absent(),
+    this.editorialUpdatedAt = const Value.absent(),
+    this.language = const Value.absent(),
     this.url = const Value.absent(),
     this.imageUrl = const Value.absent(),
     this.sourceId = const Value.absent(),
@@ -680,8 +1050,16 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   ArticlesCompanion.insert({
     required String id,
     required String title,
+    this.titleOriginal = const Value.absent(),
     this.summary = const Value.absent(),
+    this.summaryOriginal = const Value.absent(),
     this.content = const Value.absent(),
+    this.editorialTitle = const Value.absent(),
+    this.editorialSummary = const Value.absent(),
+    this.editorialStyle = const Value.absent(),
+    this.editorialStatus = const Value.absent(),
+    this.editorialUpdatedAt = const Value.absent(),
+    this.language = const Value.absent(),
     required String url,
     this.imageUrl = const Value.absent(),
     required String sourceId,
@@ -706,8 +1084,16 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   static Insertable<Article> custom({
     Expression<String>? id,
     Expression<String>? title,
+    Expression<String>? titleOriginal,
     Expression<String>? summary,
+    Expression<String>? summaryOriginal,
     Expression<String>? content,
+    Expression<String>? editorialTitle,
+    Expression<String>? editorialSummary,
+    Expression<String>? editorialStyle,
+    Expression<String>? editorialStatus,
+    Expression<int>? editorialUpdatedAt,
+    Expression<String>? language,
     Expression<String>? url,
     Expression<String>? imageUrl,
     Expression<String>? sourceId,
@@ -724,8 +1110,17 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (title != null) 'title': title,
+      if (titleOriginal != null) 'title_original': titleOriginal,
       if (summary != null) 'summary': summary,
+      if (summaryOriginal != null) 'summary_original': summaryOriginal,
       if (content != null) 'content': content,
+      if (editorialTitle != null) 'editorial_title': editorialTitle,
+      if (editorialSummary != null) 'editorial_summary': editorialSummary,
+      if (editorialStyle != null) 'editorial_style': editorialStyle,
+      if (editorialStatus != null) 'editorial_status': editorialStatus,
+      if (editorialUpdatedAt != null)
+        'editorial_updated_at': editorialUpdatedAt,
+      if (language != null) 'language': language,
       if (url != null) 'url': url,
       if (imageUrl != null) 'image_url': imageUrl,
       if (sourceId != null) 'source_id': sourceId,
@@ -744,8 +1139,16 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   ArticlesCompanion copyWith({
     Value<String>? id,
     Value<String>? title,
+    Value<String?>? titleOriginal,
     Value<String>? summary,
+    Value<String?>? summaryOriginal,
     Value<String>? content,
+    Value<String?>? editorialTitle,
+    Value<String?>? editorialSummary,
+    Value<String?>? editorialStyle,
+    Value<String?>? editorialStatus,
+    Value<int?>? editorialUpdatedAt,
+    Value<String?>? language,
     Value<String>? url,
     Value<String?>? imageUrl,
     Value<String>? sourceId,
@@ -762,8 +1165,16 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     return ArticlesCompanion(
       id: id ?? this.id,
       title: title ?? this.title,
+      titleOriginal: titleOriginal ?? this.titleOriginal,
       summary: summary ?? this.summary,
+      summaryOriginal: summaryOriginal ?? this.summaryOriginal,
       content: content ?? this.content,
+      editorialTitle: editorialTitle ?? this.editorialTitle,
+      editorialSummary: editorialSummary ?? this.editorialSummary,
+      editorialStyle: editorialStyle ?? this.editorialStyle,
+      editorialStatus: editorialStatus ?? this.editorialStatus,
+      editorialUpdatedAt: editorialUpdatedAt ?? this.editorialUpdatedAt,
+      language: language ?? this.language,
       url: url ?? this.url,
       imageUrl: imageUrl ?? this.imageUrl,
       sourceId: sourceId ?? this.sourceId,
@@ -788,11 +1199,35 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     if (title.present) {
       map['title'] = Variable<String>(title.value);
     }
+    if (titleOriginal.present) {
+      map['title_original'] = Variable<String>(titleOriginal.value);
+    }
     if (summary.present) {
       map['summary'] = Variable<String>(summary.value);
     }
+    if (summaryOriginal.present) {
+      map['summary_original'] = Variable<String>(summaryOriginal.value);
+    }
     if (content.present) {
       map['content'] = Variable<String>(content.value);
+    }
+    if (editorialTitle.present) {
+      map['editorial_title'] = Variable<String>(editorialTitle.value);
+    }
+    if (editorialSummary.present) {
+      map['editorial_summary'] = Variable<String>(editorialSummary.value);
+    }
+    if (editorialStyle.present) {
+      map['editorial_style'] = Variable<String>(editorialStyle.value);
+    }
+    if (editorialStatus.present) {
+      map['editorial_status'] = Variable<String>(editorialStatus.value);
+    }
+    if (editorialUpdatedAt.present) {
+      map['editorial_updated_at'] = Variable<int>(editorialUpdatedAt.value);
+    }
+    if (language.present) {
+      map['language'] = Variable<String>(language.value);
     }
     if (url.present) {
       map['url'] = Variable<String>(url.value);
@@ -838,8 +1273,16 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     return (StringBuffer('ArticlesCompanion(')
           ..write('id: $id, ')
           ..write('title: $title, ')
+          ..write('titleOriginal: $titleOriginal, ')
           ..write('summary: $summary, ')
+          ..write('summaryOriginal: $summaryOriginal, ')
           ..write('content: $content, ')
+          ..write('editorialTitle: $editorialTitle, ')
+          ..write('editorialSummary: $editorialSummary, ')
+          ..write('editorialStyle: $editorialStyle, ')
+          ..write('editorialStatus: $editorialStatus, ')
+          ..write('editorialUpdatedAt: $editorialUpdatedAt, ')
+          ..write('language: $language, ')
           ..write('url: $url, ')
           ..write('imageUrl: $imageUrl, ')
           ..write('sourceId: $sourceId, ')
@@ -4025,6 +4468,604 @@ class HiddenArticlesCompanion extends UpdateCompanion<HiddenArticle> {
   }
 }
 
+class AppNotifications extends Table
+    with TableInfo<AppNotifications, AppNotification> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  AppNotifications(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _articleIdMeta = const VerificationMeta(
+    'articleId',
+  );
+  late final GeneratedColumn<String> articleId = GeneratedColumn<String>(
+    'article_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _linkMeta = const VerificationMeta('link');
+  late final GeneratedColumn<String> link = GeneratedColumn<String>(
+    'link',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'manual\'',
+    defaultValue: const CustomExpression('\'manual\''),
+  );
+  static const VerificationMeta _isReadMeta = const VerificationMeta('isRead');
+  late final GeneratedColumn<bool> isRead = GeneratedColumn<bool>(
+    'is_read',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  late final GeneratedColumn<int> receivedAt = GeneratedColumn<int>(
+    'received_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    body,
+    category,
+    articleId,
+    link,
+    kind,
+    isRead,
+    createdAt,
+    receivedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_notifications';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppNotification> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('article_id')) {
+      context.handle(
+        _articleIdMeta,
+        articleId.isAcceptableOrUnknown(data['article_id']!, _articleIdMeta),
+      );
+    }
+    if (data.containsKey('link')) {
+      context.handle(
+        _linkMeta,
+        link.isAcceptableOrUnknown(data['link']!, _linkMeta),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('is_read')) {
+      context.handle(
+        _isReadMeta,
+        isRead.isAcceptableOrUnknown(data['is_read']!, _isReadMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_receivedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AppNotification map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppNotification(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      ),
+      articleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}article_id'],
+      ),
+      link: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}link'],
+      ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      isRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_read'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}received_at'],
+      )!,
+    );
+  }
+
+  @override
+  AppNotifications createAlias(String alias) {
+    return AppNotifications(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class AppNotification extends DataClass implements Insertable<AppNotification> {
+  final String id;
+  final String title;
+  final String body;
+  final String? category;
+  final String? articleId;
+  final String? link;
+  final String kind;
+  final bool isRead;
+  final int createdAt;
+  final int receivedAt;
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    this.category,
+    this.articleId,
+    this.link,
+    required this.kind,
+    required this.isRead,
+    required this.createdAt,
+    required this.receivedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    if (!nullToAbsent || category != null) {
+      map['category'] = Variable<String>(category);
+    }
+    if (!nullToAbsent || articleId != null) {
+      map['article_id'] = Variable<String>(articleId);
+    }
+    if (!nullToAbsent || link != null) {
+      map['link'] = Variable<String>(link);
+    }
+    map['kind'] = Variable<String>(kind);
+    map['is_read'] = Variable<bool>(isRead);
+    map['created_at'] = Variable<int>(createdAt);
+    map['received_at'] = Variable<int>(receivedAt);
+    return map;
+  }
+
+  AppNotificationsCompanion toCompanion(bool nullToAbsent) {
+    return AppNotificationsCompanion(
+      id: Value(id),
+      title: Value(title),
+      body: Value(body),
+      category: category == null && nullToAbsent
+          ? const Value.absent()
+          : Value(category),
+      articleId: articleId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(articleId),
+      link: link == null && nullToAbsent ? const Value.absent() : Value(link),
+      kind: Value(kind),
+      isRead: Value(isRead),
+      createdAt: Value(createdAt),
+      receivedAt: Value(receivedAt),
+    );
+  }
+
+  factory AppNotification.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppNotification(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      category: serializer.fromJson<String?>(json['category']),
+      articleId: serializer.fromJson<String?>(json['article_id']),
+      link: serializer.fromJson<String?>(json['link']),
+      kind: serializer.fromJson<String>(json['kind']),
+      isRead: serializer.fromJson<bool>(json['is_read']),
+      createdAt: serializer.fromJson<int>(json['created_at']),
+      receivedAt: serializer.fromJson<int>(json['received_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'category': serializer.toJson<String?>(category),
+      'article_id': serializer.toJson<String?>(articleId),
+      'link': serializer.toJson<String?>(link),
+      'kind': serializer.toJson<String>(kind),
+      'is_read': serializer.toJson<bool>(isRead),
+      'created_at': serializer.toJson<int>(createdAt),
+      'received_at': serializer.toJson<int>(receivedAt),
+    };
+  }
+
+  AppNotification copyWith({
+    String? id,
+    String? title,
+    String? body,
+    Value<String?> category = const Value.absent(),
+    Value<String?> articleId = const Value.absent(),
+    Value<String?> link = const Value.absent(),
+    String? kind,
+    bool? isRead,
+    int? createdAt,
+    int? receivedAt,
+  }) => AppNotification(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    category: category.present ? category.value : this.category,
+    articleId: articleId.present ? articleId.value : this.articleId,
+    link: link.present ? link.value : this.link,
+    kind: kind ?? this.kind,
+    isRead: isRead ?? this.isRead,
+    createdAt: createdAt ?? this.createdAt,
+    receivedAt: receivedAt ?? this.receivedAt,
+  );
+  AppNotification copyWithCompanion(AppNotificationsCompanion data) {
+    return AppNotification(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      category: data.category.present ? data.category.value : this.category,
+      articleId: data.articleId.present ? data.articleId.value : this.articleId,
+      link: data.link.present ? data.link.value : this.link,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      isRead: data.isRead.present ? data.isRead.value : this.isRead,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppNotification(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('category: $category, ')
+          ..write('articleId: $articleId, ')
+          ..write('link: $link, ')
+          ..write('kind: $kind, ')
+          ..write('isRead: $isRead, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('receivedAt: $receivedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    body,
+    category,
+    articleId,
+    link,
+    kind,
+    isRead,
+    createdAt,
+    receivedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppNotification &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.category == this.category &&
+          other.articleId == this.articleId &&
+          other.link == this.link &&
+          other.kind == this.kind &&
+          other.isRead == this.isRead &&
+          other.createdAt == this.createdAt &&
+          other.receivedAt == this.receivedAt);
+}
+
+class AppNotificationsCompanion extends UpdateCompanion<AppNotification> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<String?> category;
+  final Value<String?> articleId;
+  final Value<String?> link;
+  final Value<String> kind;
+  final Value<bool> isRead;
+  final Value<int> createdAt;
+  final Value<int> receivedAt;
+  final Value<int> rowid;
+  const AppNotificationsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.category = const Value.absent(),
+    this.articleId = const Value.absent(),
+    this.link = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.isRead = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppNotificationsCompanion.insert({
+    required String id,
+    required String title,
+    this.body = const Value.absent(),
+    this.category = const Value.absent(),
+    this.articleId = const Value.absent(),
+    this.link = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.isRead = const Value.absent(),
+    required int createdAt,
+    required int receivedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       createdAt = Value(createdAt),
+       receivedAt = Value(receivedAt);
+  static Insertable<AppNotification> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<String>? category,
+    Expression<String>? articleId,
+    Expression<String>? link,
+    Expression<String>? kind,
+    Expression<bool>? isRead,
+    Expression<int>? createdAt,
+    Expression<int>? receivedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (category != null) 'category': category,
+      if (articleId != null) 'article_id': articleId,
+      if (link != null) 'link': link,
+      if (kind != null) 'kind': kind,
+      if (isRead != null) 'is_read': isRead,
+      if (createdAt != null) 'created_at': createdAt,
+      if (receivedAt != null) 'received_at': receivedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppNotificationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String>? body,
+    Value<String?>? category,
+    Value<String?>? articleId,
+    Value<String?>? link,
+    Value<String>? kind,
+    Value<bool>? isRead,
+    Value<int>? createdAt,
+    Value<int>? receivedAt,
+    Value<int>? rowid,
+  }) {
+    return AppNotificationsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      category: category ?? this.category,
+      articleId: articleId ?? this.articleId,
+      link: link ?? this.link,
+      kind: kind ?? this.kind,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt ?? this.createdAt,
+      receivedAt: receivedAt ?? this.receivedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (articleId.present) {
+      map['article_id'] = Variable<String>(articleId.value);
+    }
+    if (link.present) {
+      map['link'] = Variable<String>(link.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (isRead.present) {
+      map['is_read'] = Variable<bool>(isRead.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<int>(receivedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppNotificationsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('category: $category, ')
+          ..write('articleId: $articleId, ')
+          ..write('link: $link, ')
+          ..write('kind: $kind, ')
+          ..write('isRead: $isRead, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4091,6 +5132,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'CREATE INDEX feedback_created_idx ON user_feedback_events (created_at)',
   );
   late final HiddenArticles hiddenArticles = HiddenArticles(this);
+  late final AppNotifications appNotifications = AppNotifications(this);
+  late final Index appNotificationsCreatedIdx = Index(
+    'app_notifications_created_idx',
+    'CREATE INDEX app_notifications_created_idx ON app_notifications (created_at)',
+  );
+  late final Index appNotificationsReadIdx = Index(
+    'app_notifications_read_idx',
+    'CREATE INDEX app_notifications_read_idx ON app_notifications (is_read)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4118,6 +5168,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     feedbackArticleIdx,
     feedbackCreatedIdx,
     hiddenArticles,
+    appNotifications,
+    appNotificationsCreatedIdx,
+    appNotificationsReadIdx,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4149,8 +5202,16 @@ typedef $ArticlesCreateCompanionBuilder =
     ArticlesCompanion Function({
       required String id,
       required String title,
+      Value<String?> titleOriginal,
       Value<String> summary,
+      Value<String?> summaryOriginal,
       Value<String> content,
+      Value<String?> editorialTitle,
+      Value<String?> editorialSummary,
+      Value<String?> editorialStyle,
+      Value<String?> editorialStatus,
+      Value<int?> editorialUpdatedAt,
+      Value<String?> language,
       required String url,
       Value<String?> imageUrl,
       required String sourceId,
@@ -4168,8 +5229,16 @@ typedef $ArticlesUpdateCompanionBuilder =
     ArticlesCompanion Function({
       Value<String> id,
       Value<String> title,
+      Value<String?> titleOriginal,
       Value<String> summary,
+      Value<String?> summaryOriginal,
       Value<String> content,
+      Value<String?> editorialTitle,
+      Value<String?> editorialSummary,
+      Value<String?> editorialStyle,
+      Value<String?> editorialStatus,
+      Value<int?> editorialUpdatedAt,
+      Value<String?> language,
       Value<String> url,
       Value<String?> imageUrl,
       Value<String> sourceId,
@@ -4202,13 +5271,53 @@ class $ArticlesFilterComposer extends Composer<_$AppDatabase, Articles> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get titleOriginal => $composableBuilder(
+    column: $table.titleOriginal,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get summary => $composableBuilder(
     column: $table.summary,
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get summaryOriginal => $composableBuilder(
+    column: $table.summaryOriginal,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get content => $composableBuilder(
     column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editorialTitle => $composableBuilder(
+    column: $table.editorialTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editorialSummary => $composableBuilder(
+    column: $table.editorialSummary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editorialStyle => $composableBuilder(
+    column: $table.editorialStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editorialStatus => $composableBuilder(
+    column: $table.editorialStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get editorialUpdatedAt => $composableBuilder(
+    column: $table.editorialUpdatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get language => $composableBuilder(
+    column: $table.language,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4286,13 +5395,53 @@ class $ArticlesOrderingComposer extends Composer<_$AppDatabase, Articles> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get titleOriginal => $composableBuilder(
+    column: $table.titleOriginal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get summary => $composableBuilder(
     column: $table.summary,
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get summaryOriginal => $composableBuilder(
+    column: $table.summaryOriginal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get content => $composableBuilder(
     column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editorialTitle => $composableBuilder(
+    column: $table.editorialTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editorialSummary => $composableBuilder(
+    column: $table.editorialSummary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editorialStyle => $composableBuilder(
+    column: $table.editorialStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editorialStatus => $composableBuilder(
+    column: $table.editorialStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get editorialUpdatedAt => $composableBuilder(
+    column: $table.editorialUpdatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get language => $composableBuilder(
+    column: $table.language,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4366,11 +5515,49 @@ class $ArticlesAnnotationComposer extends Composer<_$AppDatabase, Articles> {
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
 
+  GeneratedColumn<String> get titleOriginal => $composableBuilder(
+    column: $table.titleOriginal,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get summary =>
       $composableBuilder(column: $table.summary, builder: (column) => column);
 
+  GeneratedColumn<String> get summaryOriginal => $composableBuilder(
+    column: $table.summaryOriginal,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get content =>
       $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get editorialTitle => $composableBuilder(
+    column: $table.editorialTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get editorialSummary => $composableBuilder(
+    column: $table.editorialSummary,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get editorialStyle => $composableBuilder(
+    column: $table.editorialStyle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get editorialStatus => $composableBuilder(
+    column: $table.editorialStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get editorialUpdatedAt => $composableBuilder(
+    column: $table.editorialUpdatedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get language =>
+      $composableBuilder(column: $table.language, builder: (column) => column);
 
   GeneratedColumn<String> get url =>
       $composableBuilder(column: $table.url, builder: (column) => column);
@@ -4446,8 +5633,16 @@ class $ArticlesTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> title = const Value.absent(),
+                Value<String?> titleOriginal = const Value.absent(),
                 Value<String> summary = const Value.absent(),
+                Value<String?> summaryOriginal = const Value.absent(),
                 Value<String> content = const Value.absent(),
+                Value<String?> editorialTitle = const Value.absent(),
+                Value<String?> editorialSummary = const Value.absent(),
+                Value<String?> editorialStyle = const Value.absent(),
+                Value<String?> editorialStatus = const Value.absent(),
+                Value<int?> editorialUpdatedAt = const Value.absent(),
+                Value<String?> language = const Value.absent(),
                 Value<String> url = const Value.absent(),
                 Value<String?> imageUrl = const Value.absent(),
                 Value<String> sourceId = const Value.absent(),
@@ -4463,8 +5658,16 @@ class $ArticlesTableManager
               }) => ArticlesCompanion(
                 id: id,
                 title: title,
+                titleOriginal: titleOriginal,
                 summary: summary,
+                summaryOriginal: summaryOriginal,
                 content: content,
+                editorialTitle: editorialTitle,
+                editorialSummary: editorialSummary,
+                editorialStyle: editorialStyle,
+                editorialStatus: editorialStatus,
+                editorialUpdatedAt: editorialUpdatedAt,
+                language: language,
                 url: url,
                 imageUrl: imageUrl,
                 sourceId: sourceId,
@@ -4482,8 +5685,16 @@ class $ArticlesTableManager
               ({
                 required String id,
                 required String title,
+                Value<String?> titleOriginal = const Value.absent(),
                 Value<String> summary = const Value.absent(),
+                Value<String?> summaryOriginal = const Value.absent(),
                 Value<String> content = const Value.absent(),
+                Value<String?> editorialTitle = const Value.absent(),
+                Value<String?> editorialSummary = const Value.absent(),
+                Value<String?> editorialStyle = const Value.absent(),
+                Value<String?> editorialStatus = const Value.absent(),
+                Value<int?> editorialUpdatedAt = const Value.absent(),
+                Value<String?> language = const Value.absent(),
                 required String url,
                 Value<String?> imageUrl = const Value.absent(),
                 required String sourceId,
@@ -4499,8 +5710,16 @@ class $ArticlesTableManager
               }) => ArticlesCompanion.insert(
                 id: id,
                 title: title,
+                titleOriginal: titleOriginal,
                 summary: summary,
+                summaryOriginal: summaryOriginal,
                 content: content,
+                editorialTitle: editorialTitle,
+                editorialSummary: editorialSummary,
+                editorialStyle: editorialStyle,
+                editorialStatus: editorialStatus,
+                editorialUpdatedAt: editorialUpdatedAt,
+                language: language,
                 url: url,
                 imageUrl: imageUrl,
                 sourceId: sourceId,
@@ -6299,6 +7518,312 @@ typedef $HiddenArticlesProcessedTableManager =
       HiddenArticle,
       PrefetchHooks Function()
     >;
+typedef $AppNotificationsCreateCompanionBuilder =
+    AppNotificationsCompanion Function({
+      required String id,
+      required String title,
+      Value<String> body,
+      Value<String?> category,
+      Value<String?> articleId,
+      Value<String?> link,
+      Value<String> kind,
+      Value<bool> isRead,
+      required int createdAt,
+      required int receivedAt,
+      Value<int> rowid,
+    });
+typedef $AppNotificationsUpdateCompanionBuilder =
+    AppNotificationsCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String> body,
+      Value<String?> category,
+      Value<String?> articleId,
+      Value<String?> link,
+      Value<String> kind,
+      Value<bool> isRead,
+      Value<int> createdAt,
+      Value<int> receivedAt,
+      Value<int> rowid,
+    });
+
+class $AppNotificationsFilterComposer
+    extends Composer<_$AppDatabase, AppNotifications> {
+  $AppNotificationsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get articleId => $composableBuilder(
+    column: $table.articleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get link => $composableBuilder(
+    column: $table.link,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isRead => $composableBuilder(
+    column: $table.isRead,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $AppNotificationsOrderingComposer
+    extends Composer<_$AppDatabase, AppNotifications> {
+  $AppNotificationsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get articleId => $composableBuilder(
+    column: $table.articleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get link => $composableBuilder(
+    column: $table.link,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isRead => $composableBuilder(
+    column: $table.isRead,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $AppNotificationsAnnotationComposer
+    extends Composer<_$AppDatabase, AppNotifications> {
+  $AppNotificationsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get articleId =>
+      $composableBuilder(column: $table.articleId, builder: (column) => column);
+
+  GeneratedColumn<String> get link =>
+      $composableBuilder(column: $table.link, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<bool> get isRead =>
+      $composableBuilder(column: $table.isRead, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => column,
+  );
+}
+
+class $AppNotificationsTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          AppNotifications,
+          AppNotification,
+          $AppNotificationsFilterComposer,
+          $AppNotificationsOrderingComposer,
+          $AppNotificationsAnnotationComposer,
+          $AppNotificationsCreateCompanionBuilder,
+          $AppNotificationsUpdateCompanionBuilder,
+          (
+            AppNotification,
+            BaseReferences<_$AppDatabase, AppNotifications, AppNotification>,
+          ),
+          AppNotification,
+          PrefetchHooks Function()
+        > {
+  $AppNotificationsTableManager(_$AppDatabase db, AppNotifications table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $AppNotificationsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $AppNotificationsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $AppNotificationsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String?> category = const Value.absent(),
+                Value<String?> articleId = const Value.absent(),
+                Value<String?> link = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<bool> isRead = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> receivedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppNotificationsCompanion(
+                id: id,
+                title: title,
+                body: body,
+                category: category,
+                articleId: articleId,
+                link: link,
+                kind: kind,
+                isRead: isRead,
+                createdAt: createdAt,
+                receivedAt: receivedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                Value<String> body = const Value.absent(),
+                Value<String?> category = const Value.absent(),
+                Value<String?> articleId = const Value.absent(),
+                Value<String?> link = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<bool> isRead = const Value.absent(),
+                required int createdAt,
+                required int receivedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AppNotificationsCompanion.insert(
+                id: id,
+                title: title,
+                body: body,
+                category: category,
+                articleId: articleId,
+                link: link,
+                kind: kind,
+                isRead: isRead,
+                createdAt: createdAt,
+                receivedAt: receivedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<AppNotifications, AppNotification>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    AppNotifications,
+                    AppNotification
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $AppNotificationsProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      AppNotifications,
+      AppNotification,
+      $AppNotificationsFilterComposer,
+      $AppNotificationsOrderingComposer,
+      $AppNotificationsAnnotationComposer,
+      $AppNotificationsCreateCompanionBuilder,
+      $AppNotificationsUpdateCompanionBuilder,
+      (
+        AppNotification,
+        BaseReferences<_$AppDatabase, AppNotifications, AppNotification>,
+      ),
+      AppNotification,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6320,4 +7845,6 @@ class $AppDatabaseManager {
       $UserFeedbackEventsTableManager(_db, _db.userFeedbackEvents);
   $HiddenArticlesTableManager get hiddenArticles =>
       $HiddenArticlesTableManager(_db, _db.hiddenArticles);
+  $AppNotificationsTableManager get appNotifications =>
+      $AppNotificationsTableManager(_db, _db.appNotifications);
 }

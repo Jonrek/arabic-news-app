@@ -1,9 +1,14 @@
 import 'package:arabic_news/core/network/http_client.dart';
 import 'package:arabic_news/features/market/domain/market_rates.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// يجلب أسعار العملات والذهب من مصادر عامة.
 /// الدولار: يحاول LiraScope (رسمي/موازي) ثم fallback.
 /// الذهب: يحاول LiraScope ثم gold-api كـ fallback.
+///
+/// على Web نتخطى LiraScope: خدمتها لا ترسل رؤوس CORS، فطلبها من المتصفح
+/// يفشل دائماً ويضيف ضجيجاً بلا فائدة. النتيجة نفسها بلا طلب فاشل، وتبقى
+/// الأسعار الرسمية/الموازية متاحة على Android/iOS حيث لا قيود CORS.
 class MarketRatesService {
   MarketRatesService(this._client);
 
@@ -20,8 +25,8 @@ class MarketRatesService {
     double fallbackUsdRate = 1,
   }) async {
     final outcomes = await Future.wait<Object?>(<Future<Object?>>[
-      _load(_liraRates),
-      _load(_liraGold),
+      kIsWeb ? Future<Object?>.value() : _load(_liraRates),
+      kIsWeb ? Future<Object?>.value() : _load(_liraGold),
       _load(_fxEndpoint),
       _load(_goldEndpoint),
     ]);
@@ -37,7 +42,7 @@ class MarketRatesService {
     DateTime? updatedAt;
     String sourceLabel = '';
 
-    if (liraRates is Map<String, dynamic>) {
+    if (liraRates is Map<String, dynamic> && currencyCode == 'SYP') {
       sourceLabel = 'LiraScope';
       final cbs = (liraRates['cbsRates'] as List?) ?? const [];
       final mkt = (liraRates['marketRates'] as List?) ?? const [];

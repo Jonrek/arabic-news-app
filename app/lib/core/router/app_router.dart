@@ -2,6 +2,7 @@ import 'package:arabic_news/features/bookmarks/presentation/bookmarks_screen.dar
 import 'package:arabic_news/features/local_news/presentation/local_news_screen.dart';
 import 'package:arabic_news/features/news_feed/presentation/article_detail_screen.dart';
 import 'package:arabic_news/features/news_feed/presentation/news_feed_screen.dart';
+import 'package:arabic_news/features/notifications/presentation/notifications_screen.dart';
 import 'package:arabic_news/features/search/presentation/search_screen.dart';
 import 'package:arabic_news/features/settings/presentation/settings_screen.dart';
 import 'package:arabic_news/features/settings/presentation/sources_screen.dart';
@@ -73,6 +74,11 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => ArticleDetailScreen(
           articleId: state.pathParameters['id'] ?? '',
         ),
+      ),
+      GoRoute(
+        path: '/notifications',
+        name: 'notifications',
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: '/settings',

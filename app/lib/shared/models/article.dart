@@ -173,6 +173,12 @@ class Article {
     String? category,
     int? importanceScore,
     String? summaryAr,
+    String? titleOriginal,
+    String? summaryOriginal,
+    String? editorialTitle,
+    String? editorialSummary,
+    String? editorialStyle,
+    String? language,
   }) {
     return Article(
       id: id,
@@ -190,13 +196,20 @@ class Article {
       summaryAr: summaryAr ?? this.summaryAr,
       classificationProvider: classificationProvider,
       classificationStatus: classificationStatus,
-      titleOriginal: titleOriginal,
-      summaryOriginal: summaryOriginal,
-      editorialTitle: editorialTitle,
-      editorialSummary: editorialSummary,
-      editorialStyle: editorialStyle,
-      language: language,
+      titleOriginal: titleOriginal ?? this.titleOriginal,
+      summaryOriginal: summaryOriginal ?? this.summaryOriginal,
+      editorialTitle: editorialTitle ?? this.editorialTitle,
+      editorialSummary: editorialSummary ?? this.editorialSummary,
+      editorialStyle: editorialStyle ?? this.editorialStyle,
+      language: language ?? this.language,
     );
+  }
+
+  /// هل يختلف النص التحريري عن نص المصدر الأصل؟
+  bool get hasEditorialDifference {
+    final original = titleOriginal?.trim();
+    if (original == null || original.isEmpty) return false;
+    return original != title.trim();
   }
 
   @override

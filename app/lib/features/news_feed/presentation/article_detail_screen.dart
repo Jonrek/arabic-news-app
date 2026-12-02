@@ -136,6 +136,39 @@ class _DetailView extends ConsumerWidget {
                   '${article.sourceName} · ${formatDateTimeArabic(article.publishedAt)}',
                   style: theme.textTheme.labelSmall,
                 ),
+                if (article.hasEditorialDifference ||
+                    article.editorialStyle == 'professional_arabic') ...<Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.auto_awesome,
+                          size: 14,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'نص تحريري عربي معاد صياغته مع الحفاظ على المعنى',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (article.summaryAr.trim().isNotEmpty) ...<Widget>[
                   const SizedBox(height: 18),
                   Text(
@@ -145,6 +178,10 @@ class _DetailView extends ConsumerWidget {
                       featured: true,
                     ),
                   ),
+                ],
+                if (article.hasEditorialDifference) ...<Widget>[
+                  const SizedBox(height: 6),
+                  _OriginalTextPanel(article: article),
                 ],
                 const Divider(height: 32),
                 if (article.content.trim().isEmpty)
@@ -200,6 +237,52 @@ class _DetailView extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// لوحة شفافية تعرض نص المصدر الأصلي مقابل النص التحريري.
+class _OriginalTextPanel extends StatelessWidget {
+  const _OriginalTextPanel({required this.article});
+
+  final Article article;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final originalTitle = article.titleOriginal?.trim() ?? '';
+    final originalSummary = article.summaryOriginal?.trim() ?? '';
+    return Theme(
+      data: theme.copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Text(
+          'عرض نص المصدر الأصلي',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        children: <Widget>[
+          if (originalTitle.isNotEmpty)
+            SelectableText(
+              originalTitle,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          if (originalSummary.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            SelectableText(
+              originalSummary,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -89,6 +89,51 @@ def validate_article(article: Any, prefix: str) -> list[str]:
         errors.append(f"{prefix}.classification_provider is invalid")
     if article.get("classification_status") not in CLASSIFICATION_STATUSES:
         errors.append(f"{prefix}.classification_status is invalid")
+    # الحقول التحريرية اختيارية للتوافق مع البيانات القديمة، لكنها إن وُجدت تُدقّق.
+    for key in (
+        "title_original",
+        "summary_original",
+        "editorial_title",
+        "editorial_summary",
+        "editorial_style",
+        "language",
+        "editorial_status",
+        "editorial_updated_at",
+    ):
+        value = article.get(key)
+        if value is not None and not isinstance(value, str):
+            errors.append(f"{prefix}.{key} must be a string when present")
+    editorial_title = article.get("editorial_title")
+    if isinstance(editorial_title, str) and editorial_title.strip():
+        if "\n" in editorial_title:
+            errors.append(f"{prefix}.editorial_title must be a single line")
+        if len(editorial_title) > 300:
+            errors.append(f"{prefix}.editorial_title is too long")
+        if not has_arabic(editorial_title):
+            errors.append(f"{prefix}.editorial_title must be Arabic")
+    editorial_summary = article.get("editorial_summary")
+    if isinstance(editorial_summary, str) and editorial_summary.strip():
+        if "\n" in editorial_summary:
+            errors.append(f"{prefix}.editorial_summary must be a single line")
+        if len(editorial_summary) > 400:
+            errors.append(f"{prefix}.editorial_summary is too long")
+        if not has_arabic(editorial_summary):
+            errors.append(f"{prefix}.editorial_summary must be Arabic")
+    style = article.get("editorial_style")
+    if isinstance(style, str) and style not in {
+        "professional_arabic",
+        "source_arabic",
+        "translated_arabic",
+    }:
+        errors.append(f"{prefix}.editorial_style is invalid")
+    status = article.get("editorial_status")
+    if isinstance(status, str) and status not in {
+        "pending",
+        "processing",
+        "done",
+        "failed",
+    }:
+        errors.append(f"{prefix}.editorial_status is invalid")
     return errors
 
 

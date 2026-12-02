@@ -1,6 +1,7 @@
 import 'package:arabic_news/core/database/app_database.dart';
 import 'package:arabic_news/core/database/daos/articles_dao.dart';
 import 'package:arabic_news/core/database/daos/interests_dao.dart';
+import 'package:arabic_news/core/database/daos/notifications_dao.dart';
 import 'package:arabic_news/core/database/daos/search_dao.dart';
 import 'package:arabic_news/core/database/daos/social_dao.dart';
 import 'package:arabic_news/core/database/daos/sources_dao.dart';
@@ -35,4 +36,9 @@ final Provider<SourcesDao> sourcesDaoProvider = Provider<SourcesDao>(
 
 final Provider<SearchDao> searchDaoProvider = Provider<SearchDao>(
   (ref) => SearchDao(ref.watch(databaseProvider)),
+);
+
+final Provider<NotificationsDao> notificationsDaoProvider =
+    Provider<NotificationsDao>(
+  (ref) => NotificationsDao(ref.watch(databaseProvider)),
 );

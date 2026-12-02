@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ar" dir="rtl">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,19 +18,35 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="أخبار: تطبيق عربي يقرأ الأخبار من مصادر موثوقة، ويخصّصها محلياً على جهازك دون تسجيل دخول أو تتبّع.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#12324A">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="arabic_news">
+  <meta name="apple-mobile-web-app-title" content="أخبار">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>arabic_news</title>
+  <title>أخبار</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* خلفية أولية تطابق الثيم لتجنّب وميض أبيض قبل إقلاع Flutter. */
+    html, body { margin: 0; height: 100%; background: #FBF9F6; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #10151C; }
+    }
+    /*
+      Flutter يرسم واجهة RTL بنفسه، لكنه يضع عُقد الوصولية (semantics) بإحداثيات
+      فيزيائية من اليسار. وراثة اتجاه RTL من <html> تُزيح تلك العُقد خارج الشاشة
+      فيتعرّض قارئ الشاشة والنقر عبر أدوات الوصولية لخطأ. نعزل اتجاه حاوية Flutter
+      فقط، ويبقى اتجاه المستند والنصوص خارج التطبيق RTL.
+    */
+    flutter-view, flt-glass-pane, flt-semantics-host { direction: ltr; }
+  </style>
 </head>
 <body>
   <!--

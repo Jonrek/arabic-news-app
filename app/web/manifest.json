@@ -1,13 +1,14 @@
 {
-    "name": "arabic_news",
-    "short_name": "arabic_news",
+    "name": "أخبار",
+    "short_name": "أخبار",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FBF9F6",
+    "theme_color": "#12324A",
+    "description": "تطبيق أخبار عربي يقرأ من مصادر موثوقة ويخصّص المحتوى محلياً على جهازك.",
     "prefer_related_applications": false,
+    "lang": "ar",
+    "dir": "rtl",
     "icons": [
         {
             "src": "icons/Icon-192.png",

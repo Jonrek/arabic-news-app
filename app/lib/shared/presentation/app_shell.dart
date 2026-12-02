@@ -1,4 +1,6 @@
+import 'package:arabic_news/core/notifications/fcm_service.dart';
 import 'package:arabic_news/core/theme/app_colors.dart';
+import 'package:arabic_news/features/notifications/application/notifications_controller.dart';
 import 'package:arabic_news/features/sync/application/sync_controller.dart';
 import 'package:arabic_news/shared/presentation/responsive.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +42,8 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  bool _autoSyncRequested = false;
+
   void _goBranch(int index) {
     widget.navigationShell.goBranch(
       index,
@@ -49,10 +53,21 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(fcmBootstrapProvider);
     ref.listen<AsyncValue<SyncState>>(syncProvider, (previous, next) {
       final prev = previous?.value;
       final value = next.value;
       if (value == null || !mounted) return;
+      // مزامنة أولى تلقائية عند أول تشغيل: لا نترك المستخدم أمام شاشة فارغة.
+      // تحدث مرة واحدة فقط، وتُتجاهل بهدوء إذا لم يُضبط عنوان البيانات.
+      if (!_autoSyncRequested &&
+          value.isConfigured &&
+          value.status == SyncStatus.idle) {
+        _autoSyncRequested = true;
+        Future<void>.microtask(
+          () => ref.read(syncProvider.notifier).syncNow(),
+        );
+      }
       if (prev?.status == value.status && prev?.message == value.message && prev?.lastSync == value.lastSync) {
         return;
       }
@@ -97,10 +112,27 @@ class _AppShellState extends ConsumerState<AppShell> {
     final wide = Responsive.of(context) == ScreenSize.expanded;
     final sync = ref.watch(syncProvider).value;
     final running = sync?.status == SyncStatus.running;
+    final unreadNotifications = ref
+            .watch(notificationsProvider)
+            .value
+            ?.where((item) => !item.isRead)
+            .length ??
+        0;
 
     final appBar = AppBar(
       title: Text(_titles[index]),
       actions: <Widget>[
+        IconButton(
+          tooltip: 'الإشعارات',
+          icon: Badge(
+            isLabelVisible: unreadNotifications > 0,
+            label: Text(
+              unreadNotifications > 99 ? '99+' : '$unreadNotifications',
+            ),
+            child: const Icon(Icons.notifications_outlined),
+          ),
+          onPressed: () => context.push('/notifications'),
+        ),
         IconButton(
           tooltip: 'مزامنة الآن',
           icon: running

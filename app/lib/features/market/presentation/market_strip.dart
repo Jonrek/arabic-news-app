@@ -66,23 +66,34 @@ class _MarketStripState extends ConsumerState<MarketStrip> {
                 style: Theme.of(context).textTheme.bodySmall,
               )
             else ...<Widget>[
-              _RateGroup(
-                title: 'الدولار الرسمي (USD/$currency)',
-                available: rates.hasOfficialUsd,
-                buy: rates.officialUsdBuy,
-                sell: rates.officialUsdSell,
-                currency: currency,
-                unavailableText: 'غير متاح حالياً',
-              ),
-              const SizedBox(height: 8),
-              _RateGroup(
-                title: 'دولار السوق الموازي (USD/$currency)',
-                available: rates.hasParallelUsd,
-                buy: rates.parallelUsdBuy,
-                sell: rates.parallelUsdSell,
-                currency: currency,
-                unavailableText: 'غير متاح حالياً',
-              ),
+              if (currency == 'SYP') ...<Widget>[
+                _RateGroup(
+                  title: 'الدولار الرسمي (USD/$currency)',
+                  available: rates.hasOfficialUsd,
+                  buy: rates.officialUsdBuy,
+                  sell: rates.officialUsdSell,
+                  currency: currency,
+                  unavailableText: 'غير متاح حالياً',
+                ),
+                const SizedBox(height: 8),
+                _RateGroup(
+                  title: 'دولار السوق الموازي (USD/$currency)',
+                  available: rates.hasParallelUsd,
+                  buy: rates.parallelUsdBuy,
+                  sell: rates.parallelUsdSell,
+                  currency: currency,
+                  unavailableText: 'غير متاح حالياً',
+                ),
+              ] else
+                _RateGroup(
+                  title: 'سعر صرف الدولار (USD/$currency)',
+                  available: rates.usdRate > 0,
+                  buy: null,
+                  sell: rates.usdRate,
+                  currency: currency,
+                  unavailableText: 'غير متاح حالياً',
+                  sellOnlyLabel: 'السعر',
+                ),
               const Divider(height: 20),
               Wrap(
                 spacing: 12,
@@ -106,17 +117,33 @@ class _MarketStripState extends ConsumerState<MarketStrip> {
 }
 
 class _RateGroup extends StatelessWidget {
-  const _RateGroup({required this.title, required this.available, required this.buy, required this.sell, required this.currency, required this.unavailableText});
+  const _RateGroup({
+    required this.title,
+    required this.available,
+    required this.buy,
+    required this.sell,
+    required this.currency,
+    required this.unavailableText,
+    this.sellOnlyLabel,
+  });
   final String title;
   final bool available;
   final double? buy;
   final double? sell;
   final String currency;
   final String unavailableText;
+  final String? sellOnlyLabel;
 
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat.decimalPattern('en');
+    final parts = <String>[
+      if (buy != null) 'شراء: ${fmt.format(buy)} $currency',
+      if (sell != null)
+        sellOnlyLabel != null
+            ? '${sellOnlyLabel!}: ${fmt.format(sell)} $currency'
+            : 'مبيع: ${fmt.format(sell)} $currency',
+    ];
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -130,7 +157,7 @@ class _RateGroup extends StatelessWidget {
           Text(unavailableText, style: Theme.of(context).textTheme.bodySmall)
         else
           Text(
-            'شراء: ${buy != null ? fmt.format(buy) : "—"} $currency  •  مبيع: ${sell != null ? fmt.format(sell) : "—"} $currency',
+            parts.isEmpty ? unavailableText : parts.join('  •  '),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
       ]),

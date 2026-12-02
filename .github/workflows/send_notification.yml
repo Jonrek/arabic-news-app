@@ -1,0 +1,146 @@
+name: Send Notification
+
+# إرسال إشعار FCM يدوي أو معاينة آمنة. المعاينة (dry-run) هي الافتراضي.
+# لا يعمل الإرسال الحقيقي إلا عند ضبط FCM_SERVICE_ACCOUNT_JSON في أسرار المستودع.
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "عنوان الإشعار"
+        required: false
+        default: ""
+      body:
+        description: "نص الإشعار"
+        required: false
+        default: ""
+      category:
+        description: "التصنيف (اقتصاد، سياسة، ...)"
+        required: false
+        default: ""
+      link:
+        description: "رابط الخبر أو الصفحة"
+        required: false
+        default: ""
+      article_id:
+        description: "معرّف الخبر لفتحه داخل التطبيق"
+        required: false
+        default: ""
+      kind:
+        description: "نوع الإشعار"
+        type: choice
+        options:
+          - manual
+          - breaking
+          - system
+        default: manual
+      topic:
+        description: "موضوع FCM"
+        required: false
+        default: news_all
+      from_latest:
+        description: "اختيار أعلى خبر عاجل من latest.json بدل الحقول"
+        type: boolean
+        default: false
+      threshold:
+        description: "حد الأهمية للخبر العاجل"
+        required: false
+        default: "9"
+      force:
+        description: "إعادة إرسال خبر عاجل أُرسل سابقاً"
+        type: boolean
+        default: false
+      dry_run:
+        description: "معاينة فقط دون إرسال"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: send-notification
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
+
+      - name: Restore notification state
+        uses: actions/cache/restore@v4
+        with:
+          path: .work/notification_state.json
+          key: notification-state-${{ github.run_id }}
+          restore-keys: |
+            notification-state-
+
+      - name: Validate notification input
+        env:
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_BODY: ${{ inputs.body }}
+          INPUT_FROM_LATEST: ${{ inputs.from_latest }}
+        run: |
+          if [ "$INPUT_FROM_LATEST" != "true" ] && [ -z "$INPUT_TITLE" ]; then
+            echo "::error::العنوان مطلوب ما لم يُستخدم from_latest."
+            exit 1
+          fi
+
+      - name: Send or preview notification
+        env:
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_BODY: ${{ inputs.body }}
+          INPUT_CATEGORY: ${{ inputs.category }}
+          INPUT_LINK: ${{ inputs.link }}
+          INPUT_ARTICLE_ID: ${{ inputs.article_id }}
+          INPUT_KIND: ${{ inputs.kind }}
+          INPUT_TOPIC: ${{ inputs.topic }}
+          INPUT_FROM_LATEST: ${{ inputs.from_latest }}
+          INPUT_THRESHOLD: ${{ inputs.threshold }}
+          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(
+            --topic "$INPUT_TOPIC"
+            --kind "$INPUT_KIND"
+            --threshold "$INPUT_THRESHOLD"
+            --state .work/notification_state.json
+          )
+          if [ "$INPUT_FROM_LATEST" = "true" ]; then
+            args+=(--from-latest public_data/latest.json)
+          else
+            args+=(--title "$INPUT_TITLE" --body "$INPUT_BODY")
+          fi
+          [ -n "$INPUT_CATEGORY" ] && args+=(--category "$INPUT_CATEGORY")
+          [ -n "$INPUT_LINK" ] && args+=(--link "$INPUT_LINK")
+          [ -n "$INPUT_ARTICLE_ID" ] && args+=(--article-id "$INPUT_ARTICLE_ID")
+          [ "$INPUT_FORCE" = "true" ] && args+=(--force)
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          elif [ -z "$FCM_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::FCM_SERVICE_ACCOUNT_JSON غير مضبوط؛ لا يمكن الإرسال الحقيقي."
+            exit 1
+          fi
+          python backend/tools/send_notification.py "${args[@]}"
+
+      - name: Save notification state
+        if: inputs.from_latest == true && inputs.dry_run == false
+        uses: actions/cache/save@v4
+        with:
+          path: .work/notification_state.json
+          key: notification-state-${{ github.run_id }}

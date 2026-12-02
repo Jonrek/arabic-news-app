@@ -28,6 +28,7 @@ from common import (
     SOURCE_TYPES,
     USER_AGENT,
     clean_text,
+    has_arabic,
     is_http_url,
     load_dotenv,
     make_article_id,
@@ -358,9 +359,18 @@ def normalize_raw_item(
     image = raw.get("image_url")
     if not is_http_url(image):
         image = None
+    language = str(source.get("language") or ("ar" if has_arabic(title) else "und"))
+    # النص الأصلي يُحفظ دائماً قبل أي تحرير، ويُعرض التحريري بجانبه في التطبيق.
     return {
         "id": make_article_id(str(source["id"]), title),
         "title": title,
+        "title_original": title,
+        "summary_original": content,
+        "editorial_title": title,
+        "editorial_summary": "",
+        "editorial_style": "source_arabic",
+        "editorial_status": "pending",
+        "language": language,
         "content": content,
         "url": url,
         "image_url": image,
@@ -764,13 +774,35 @@ def _merge_two(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
         "importance_score",
         "classification_provider",
         "classification_status",
+        "title_original",
+        "summary_original",
+        "editorial_title",
+        "editorial_summary",
+        "editorial_style",
+        "editorial_status",
+        "editorial_updated_at",
+        "language",
     ):
         if not merged.get(key) and new.get(key):
             merged[key] = new[key]
-    if len(str(new.get("content") or "")) > len(str(merged.get("content") or "")):
-        merged["content"] = new["content"]
-    if len(str(new.get("title") or "")) > len(str(merged.get("title") or "")):
-        merged["title"] = new["title"]
+    new_title = clean_text(new.get("title"))
+    old_original_title = clean_text(merged.get("title_original"))
+    if new_title and len(new_title) > len(old_original_title):
+        merged["title_original"] = new_title
+    new_content = str(new.get("content") or "")
+    if len(new_content) > len(str(merged.get("content") or "")):
+        merged["content"] = new_content
+        if not merged.get("summary_original") or len(new_content) > len(
+            str(merged.get("summary_original") or "")
+        ):
+            merged["summary_original"] = clean_text(new_content)
+    # لا نستبدل العنوان التحريري بعنوان المصدر الأطول.
+    if not merged.get("editorial_title") and new_title and len(new_title) > len(
+        str(merged.get("title") or "")
+    ):
+        merged["title"] = new_title
+    elif merged.get("editorial_title"):
+        merged["title"] = merged["editorial_title"]
     if not merged.get("image_url") and new.get("image_url"):
         merged["image_url"] = new["image_url"]
     if is_google_news_url(merged.get("url")) and not is_google_news_url(new.get("url")):

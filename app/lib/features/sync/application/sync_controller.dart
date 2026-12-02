@@ -218,7 +218,7 @@ class SyncController extends AsyncNotifier<SyncState> {
     final message = switch (status) {
       SyncStatus.success => hasNewData ? 'تم تحديث الأخبار' : '',
       SyncStatus.partial when hasLocalData =>
-        'تعذر تحديث بعض المحتوى، وتُعرض نسخة محفوظة.',
+        'تعذر تحديث بعض المحتوى، وتُعرض آخر نسخة محفوظة.',
       SyncStatus.partial =>
         'تعذر تحديث بعض المحتوى حالياً، ولا توجد بيانات محفوظة.',
       SyncStatus.failed when hasLocalData =>

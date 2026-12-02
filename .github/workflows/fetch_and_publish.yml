@@ -62,6 +62,89 @@ jobs:
       - name: Validate published JSON
         run: python backend/validator.py public_data
 
+      # إشعار عاجل محمي: يحتاج مفتاحاً صريحاً وموافقة صريحة عبر متغير المستودع.
+      # لا يُرسل شيء إن لم تُهيَّأ بيانات FCM، ولا يفشل التشغيل في هذه الحالة.
+      - name: Restore notification state
+        if: vars.ENABLE_BREAKING_NOTIFICATIONS == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .work/notification_state.json
+          key: notification-state-${{ github.run_id }}
+          restore-keys: |
+            notification-state-
+
+      - name: Send breaking notification (guarded)
+        if: vars.ENABLE_BREAKING_NOTIFICATIONS == 'true'
+        env:
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          BREAKING_NOTIFICATION_THRESHOLD: ${{ vars.BREAKING_NOTIFICATION_THRESHOLD || '9' }}
+        run: |
+          if [ -z "$FCM_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::ENABLE_BREAKING_NOTIFICATIONS مفعّل لكن FCM_SERVICE_ACCOUNT_JSON غير مضبوط؛ تم تخطي الإرسال."
+            exit 0
+          fi
+          python backend/tools/send_notification.py \
+            --from-latest public_data/latest.json \
+            --threshold "$BREAKING_NOTIFICATION_THRESHOLD" \
+            --state .work/notification_state.json
+
+      - name: Save notification state
+        if: vars.ENABLE_BREAKING_NOTIFICATIONS == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .work/notification_state.json
+          key: notification-state-${{ github.run_id }}
+
+      - name: Require production base URL
+        if: github.ref_name == github.event.repository.default_branch && vars.CLOUDFLARE_PAGES_PROJECT != ''
+        run: |
+          if [ -z "$PUBLIC_DATA_BASE_URL" ]; then
+            echo "::error::PUBLIC_DATA_BASE_URL غير مضبوط؛ لن يُبنى تطبيق Web بعنوان localhost أو فارغ."
+            exit 1
+          fi
+          case "$PUBLIC_DATA_BASE_URL" in
+            http://localhost*|http://127.0.0.1*)
+              echo "::error::PUBLIC_DATA_BASE_URL يشير إلى localhost؛ production يتطلب نطاقاً حقيقياً."
+              exit 1
+              ;;
+          esac
+
+      - name: Set up Flutter
+        if: github.ref_name == github.event.repository.default_branch && vars.CLOUDFLARE_PAGES_PROJECT != ''
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Flutter Web
+        if: github.ref_name == github.event.repository.default_branch && vars.CLOUDFLARE_PAGES_PROJECT != ''
+        working-directory: app
+        env:
+          NEWS_API_BASE_URL: ${{ vars.PUBLIC_DATA_BASE_URL }}
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn \
+            --dart-define=NEWS_API_BASE_URL="$NEWS_API_BASE_URL"
+
+      - name: Assemble site (Flutter Web + public_data JSON)
+        if: github.ref_name == github.event.repository.default_branch && vars.CLOUDFLARE_PAGES_PROJECT != ''
+        run: |
+          cp public_data/*.json app/build/web/
+          cat > app/build/web/_headers <<'EOF'
+          /*.json
+            Content-Type: application/json; charset=utf-8
+            Access-Control-Allow-Origin: *
+            Cache-Control: public, max-age=300, must-revalidate
+
+          /*
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: strict-origin-when-cross-origin
+            X-Frame-Options: SAMEORIGIN
+          EOF
+          cat > app/build/web/_redirects <<'EOF'
+          /* /index.html 200
+          EOF
+
       - name: Install pinned Wrangler
         if: github.ref_name == github.event.repository.default_branch && vars.CLOUDFLARE_PAGES_PROJECT != ''
         run: npm install --global wrangler@4.169.1
@@ -72,7 +155,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          wrangler pages deploy public_data \
+          wrangler pages deploy app/build/web \
             --project-name "${{ vars.CLOUDFLARE_PAGES_PROJECT }}" \
             --branch main \
             --commit-dirty=true

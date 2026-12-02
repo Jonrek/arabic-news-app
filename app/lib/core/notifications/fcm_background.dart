@@ -1,0 +1,84 @@
+﻿import 'package:arabic_news/core/database/app_database.dart';
+import 'package:arabic_news/core/database/daos/notifications_dao.dart';
+import 'package:arabic_news/firebase_options.dart';
+import 'package:arabic_news/shared/models/app_notification.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+
+/// معالج رسائل FCM في الخلفية/الحالة المنتهية.
+///
+/// يعمل في isolate منفصل؛ لذلك يهيّئ Firebase ويفتح اتصال Drift محلياً
+/// ثم يغلقه بعد الحفظ. لا يطلب أذونات ولا يرسل بيانات إلى الشبكة.
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+  } catch (e) {
+    debugPrint('[fcm] background init failed: $e');
+    return;
+  }
+
+  final notification = appNotificationFromRemoteMessage(message);
+  if (notification == null) return;
+
+  AppDatabase? db;
+  try {
+    db = AppDatabase();
+    await NotificationsDao(db).save(notification);
+  } catch (e) {
+    debugPrint('[fcm] background save failed: $e');
+  } finally {
+    await db?.close();
+  }
+}
+
+/// تحويل رسالة FCM إلى إشعار محلي.
+///
+/// تُفضَّل حقول `data` لأنها تبقى متاحة في جميع حالات التسليم.
+AppNotification? appNotificationFromRemoteMessage(RemoteMessage message) {
+  final data = message.data;
+  final notification = message.notification;
+  final title = (data['title'] as String?)?.trim().isNotEmpty == true
+      ? (data['title'] as String).trim()
+      : notification?.title?.trim();
+  if (title == null || title.isEmpty) return null;
+
+  final body = (data['body'] as String?)?.trim().isNotEmpty == true
+      ? (data['body'] as String).trim()
+      : (notification?.body ?? '').trim();
+
+  final id = (data['notification_id'] as String?)?.trim().isNotEmpty == true
+      ? (data['notification_id'] as String).trim()
+      : (message.messageId?.trim().isNotEmpty == true
+          ? message.messageId!.trim()
+          : 'fcm-${DateTime.now().microsecondsSinceEpoch}');
+
+  final createdAt = DateTime.tryParse(
+        (data['created_at'] as String?) ?? '',
+      )?.toUtc() ??
+      message.sentTime?.toUtc() ??
+      DateTime.now().toUtc();
+
+  String? clean(String? value) {
+    final v = value?.trim();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
+  return AppNotification(
+    id: id,
+    title: title,
+    body: body,
+    kind: clean(data['kind']) ?? 'manual',
+    isRead: false,
+    createdAt: createdAt,
+    receivedAt: DateTime.now().toUtc(),
+    category: clean(data['category']),
+    articleId: clean(data['article_id']),
+    link: clean(data['link']),
+  );
+}

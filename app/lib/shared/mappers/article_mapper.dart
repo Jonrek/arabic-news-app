@@ -23,8 +23,11 @@ Article articleFromRow(database.Article row) {
     summaryAr: row.summary,
     classificationProvider: 'local_fallback',
     classificationStatus: 'fallback',
-    editorialTitle: row.title,
-    editorialSummary: row.summary,
-    language: 'ar',
+    titleOriginal: row.titleOriginal,
+    summaryOriginal: row.summaryOriginal,
+    editorialTitle: row.editorialTitle,
+    editorialSummary: row.editorialSummary,
+    editorialStyle: row.editorialStyle,
+    language: row.language,
   );
 }

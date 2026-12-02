@@ -159,7 +159,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 crossAxisCount: Responsive.gridColumns(context),
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 1.3,
+                mainAxisExtent: (Responsive.gridColumns(context) == 1
+                        ? 300.0
+                        : 280.0) *
+                    MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) {

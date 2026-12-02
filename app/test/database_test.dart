@@ -1,6 +1,8 @@
 import 'package:arabic_news/core/database/app_database.dart' as database;
 import 'package:arabic_news/core/database/daos/articles_dao.dart';
+import 'package:arabic_news/core/database/daos/notifications_dao.dart';
 import 'package:arabic_news/core/database/daos/search_dao.dart';
+import 'package:arabic_news/shared/models/app_notification.dart';
 import 'package:arabic_news/shared/models/article.dart';
 import 'package:arabic_news/shared/models/source_type.dart';
 import 'package:drift/native.dart';
@@ -10,11 +12,13 @@ void main() {
   late database.AppDatabase db;
   late ArticlesDao articlesDao;
   late SearchDao searchDao;
+  late NotificationsDao notificationsDao;
 
   setUp(() async {
     db = database.AppDatabase.forTesting(NativeDatabase.memory());
     articlesDao = ArticlesDao(db);
     searchDao = SearchDao(db);
+    notificationsDao = NotificationsDao(db);
   });
 
   tearDown(() async {
@@ -98,8 +102,42 @@ void main() {
       expect(await articlesDao.hiddenIds(), isEmpty);
     });
 
-    test('التنظيف يحذف غير المحفوظ القديم فقط', () async {
-      await articlesDao.upsertCloudArticles(<Article>[
+    test('يُحفظ النص الأصلي والتحريري منفصلين', () async {
+      final article = makeArticle(id: 'editorial-1');
+      final withEditorial = Article(
+        id: article.id,
+        title: article.title,
+        content: article.content,
+        url: article.url,
+        imageUrl: article.imageUrl,
+        sourceId: article.sourceId,
+        sourceName: article.sourceName,
+        sourceType: article.sourceType,
+        publishedAt: article.publishedAt,
+        fetchedAt: article.fetchedAt,
+        category: article.category,
+        importanceScore: article.importanceScore,
+        summaryAr: article.summaryAr,
+        classificationProvider: article.classificationProvider,
+        classificationStatus: article.classificationStatus,
+        titleOriginal: 'عنوان المصدر الأصلي',
+        summaryOriginal: 'ملخص المصدر الأصلي',
+        editorialTitle: 'عنوان تحريري',
+        editorialSummary: 'ملخص تحريري',
+        editorialStyle: 'professional_arabic',
+        language: 'ar',
+      );
+      await articlesDao.upsertCloudArticles(<Article>[withEditorial]);
+      final row = await articlesDao.findById('editorial-1');
+      expect(row, isNotNull);
+      expect(row!.titleOriginal, 'عنوان المصدر الأصلي');
+      expect(row.editorialTitle, 'عنوان تحريري');
+      expect(row.editorialSummary, 'ملخص تحريري');
+      expect(row.summaryOriginal, 'ملخص المصدر الأصلي');
+      expect(row.language, 'ar');
+    });
+
+    test('التنظيف يحذف غير المحفوظ القديم فقط', () async {      await articlesDao.upsertCloudArticles(<Article>[
         makeArticle(
           id: 'old',
           publishedAt: DateTime.now().toUtc().subtract(const Duration(days: 10)),
@@ -152,6 +190,56 @@ void main() {
       final results = await searchDao.searchBookmarks('المنتخب');
       expect(results.map((r) => r.id), contains('a2'));
       expect(results.map((r) => r.id), isNot(contains('a1')));
+    });
+  });
+
+  group('NotificationsDao', () {
+    AppNotification makeNotification({
+      required String id,
+      bool isRead = false,
+      String kind = 'manual',
+      String? articleId,
+    }) {
+      final created = DateTime.utc(2026, 12, 1, 10);
+      return AppNotification(
+        id: id,
+        title: 'تنبيه $id',
+        body: 'نص التنبيه',
+        kind: kind,
+        isRead: isRead,
+        createdAt: created,
+        receivedAt: created,
+        category: 'سياسة',
+        articleId: articleId,
+      );
+    }
+
+    test('التخزين والعدّ وعلامة القراءة', () async {
+      await notificationsDao.save(makeNotification(id: 'n1'));
+      await notificationsDao.save(makeNotification(id: 'n2', isRead: true));
+      final items = await notificationsDao.watchAll().first;
+      expect(items.length, 2);
+      expect(await notificationsDao.watchUnreadCount().first, 1);
+
+      await notificationsDao.markRead('n1');
+      expect(await notificationsDao.watchUnreadCount().first, 0);
+    });
+
+    test('تعليم الكل كمقروء ومسح السجل', () async {
+      await notificationsDao.save(makeNotification(id: 'n1'));
+      await notificationsDao.save(makeNotification(id: 'n2'));
+      await notificationsDao.markAllRead();
+      expect(await notificationsDao.watchUnreadCount().first, 0);
+      await notificationsDao.deleteAll();
+      expect(await notificationsDao.watchAll().first, isEmpty);
+    });
+
+    test('الحفظ المتكرر لا يضاعف الإشعار', () async {
+      await notificationsDao.save(makeNotification(id: 'n1'));
+      await notificationsDao.save(makeNotification(id: 'n1', isRead: true));
+      final items = await notificationsDao.watchAll().first;
+      expect(items.length, 1);
+      expect(items.first.isRead, isTrue);
     });
   });
 }

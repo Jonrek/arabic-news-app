@@ -70,11 +70,22 @@ class ArticleCard extends StatelessWidget {
               ],
               Row(
                 children: <Widget>[
-                  CategoryChipLite(
-                    label: article.category,
-                    color: AppColors.category(article.category, isDark: isDark),
+                  Flexible(
+                    child: CategoryChipLite(
+                      label: article.category,
+                      color: AppColors.category(article.category, isDark: isDark),
+                    ),
                   ),
                   const SizedBox(width: 8),
+                  if (article.hasEditorialDifference)
+                    Tooltip(
+                      message: 'نص تحريري معاد صياغته',
+                      child: Icon(
+                        Icons.auto_awesome,
+                        size: 15,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
                   if (score != null && score! >= 8)
                     Icon(
                       Icons.local_fire_department_outlined,
@@ -82,9 +93,14 @@ class ArticleCard extends StatelessWidget {
                       color: AppColors.importance(article.importanceScore),
                     ),
                   const Spacer(),
-                  Text(
-                    formatRelativeArabic(article.publishedAt),
-                    style: theme.textTheme.labelSmall,
+                  Flexible(
+                    child: Text(
+                      formatRelativeArabic(article.publishedAt),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.labelSmall,
+                    ),
                   ),
                 ],
               ),
@@ -182,6 +198,8 @@ class CategoryChipLite extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
       ),
     );

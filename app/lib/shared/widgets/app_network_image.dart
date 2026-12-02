@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 
 /// صورة من الشبكة مع سلوك متسق على كل المنصات.
 ///
-/// على Web قد ترفض مصادر الصور الخارجية طلبات `fetch` بسبب CORS؛ نسمح هنا
-/// بعرض الصورة داخل عنصر HTML كبديل، دون أي إعداد خادم أو تعديل على البيانات.
+/// على Web تعرض معظم مواقع الأخبار صورها دون رؤوس CORS، لذا نستخدم عنصر
+/// HTML مباشرة بدل تنزيل الصورة عبر `fetch`. هذا يمنع أخطاء CORS في الـ Console
+/// ويعرض الصورة فعلياً، مع بقاء التخزين المؤقت لطبقة المتصفح.
 /// على باقي المنصات نستخدم `cached_network_image` كما هو معتمد.
 class AppNetworkImage extends StatelessWidget {
   const AppNetworkImage({
@@ -33,8 +34,9 @@ class AppNetworkImage extends StatelessWidget {
       return Image.network(
         url,
         fit: fit,
-        cacheWidth: cacheWidth,
-        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+        // عنصر HTML لا يدعم إعادة التحجيم عبر cacheWidth.
+        cacheWidth: null,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
           if (wasSynchronouslyLoaded || frame != null) return child;
           return placeholder;

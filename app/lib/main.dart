@@ -1,13 +1,32 @@
+import 'package:arabic_news/core/notifications/fcm_background.dart';
 import 'package:arabic_news/core/providers/settings_providers.dart';
 import 'package:arabic_news/core/router/app_router.dart';
 import 'package:arabic_news/core/theme/app_theme.dart';
+import 'package:arabic_news/firebase_options.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _initializeFirebase();
   runApp(const ProviderScope(child: ArabicNewsApp()));
+}
+
+Future<void> _initializeFirebase() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  } catch (e) {
+    // Firebase اختياري أثناء التطوير/على منصات غير مهيأة؛ التطبيق يظل يعمل
+    // ومركز الإشعارات المحلي يبقى متاحاً.
+    debugPrint('[firebase] init skipped: $e');
+  }
 }
 
 /// جذر التطبيق: RTL صريح، لغة عربية، وثيم يتبع الإعداد المحلي.

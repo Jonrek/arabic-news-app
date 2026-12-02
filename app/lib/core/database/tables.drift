@@ -4,8 +4,16 @@
 CREATE TABLE articles (
   id               TEXT NOT NULL PRIMARY KEY,
   title            TEXT NOT NULL,
+  title_original   TEXT,
   summary          TEXT NOT NULL DEFAULT '',
+  summary_original TEXT,
   content          TEXT NOT NULL DEFAULT '',
+  editorial_title  TEXT,
+  editorial_summary TEXT,
+  editorial_style  TEXT,
+  editorial_status TEXT,
+  editorial_updated_at INTEGER,
+  language         TEXT,
   url              TEXT NOT NULL,
   image_url        TEXT,
   source_id        TEXT NOT NULL,
@@ -130,3 +138,19 @@ CREATE TABLE hidden_articles (
   article_id TEXT NOT NULL PRIMARY KEY,
   created_at INTEGER NOT NULL
 );
+
+-- مركز الإشعارات المحلي: يُخزَّن كل إشعار وارد حتى لو وصل التطبيق متأخراً.
+CREATE TABLE app_notifications (
+  id          TEXT NOT NULL PRIMARY KEY,
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL DEFAULT '',
+  category    TEXT,
+  article_id  TEXT,
+  link        TEXT,
+  kind        TEXT NOT NULL DEFAULT 'manual',
+  is_read     BOOLEAN NOT NULL DEFAULT 0,
+  created_at  INTEGER NOT NULL,
+  received_at INTEGER NOT NULL
+);
+CREATE INDEX app_notifications_created_idx ON app_notifications (created_at);
+CREATE INDEX app_notifications_read_idx ON app_notifications (is_read);

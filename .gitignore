@@ -26,4 +26,5 @@ Thumbs.db
 tmp_cf.txt
 .tmp_home/
 app/sqlite3.dll
+app/tmp*.txt
 .work/

@@ -124,6 +124,9 @@ class NewsFeedScreen extends ConsumerWidget {
     }
 
     final columns = Responsive.gridColumns(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    final topExtent = (columns > 1 ? 470.0 : 490.0) * textScale;
+    final timelineExtent = (columns == 1 ? 350.0 : 300.0) * textScale;
     final widgets = <Widget>[];
 
     if (state.top.isNotEmpty) {
@@ -146,7 +149,7 @@ class NewsFeedScreen extends ConsumerWidget {
               crossAxisCount: columns > 1 ? 2 : 1,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              mainAxisExtent: columns > 1 ? 470 : 490,
+              mainAxisExtent: topExtent,
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) {
@@ -194,7 +197,7 @@ class NewsFeedScreen extends ConsumerWidget {
             crossAxisCount: columns,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            mainAxisExtent: columns == 1 ? 350 : 300,
+            mainAxisExtent: timelineExtent,
           ),
           delegate: SliverChildBuilderDelegate(
             (context, index) {
@@ -264,16 +267,19 @@ class _CategoryStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final chipHeight = (44 * MediaQuery.textScalerOf(context).scale(1))
+        .clamp(44.0, 64.0);
     return SizedBox(
-      height: 44,
+      height: chipHeight,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        reverse: true,
+        padding: const EdgeInsetsDirectional.only(end: 4),
         children: <Widget>[
           ChoiceChip(
             label: const Text('الكل'),
             selected: selected == null,
             onSelected: (_) => onSelect(null),
+            showCheckmark: false,
           ),
           if ((localRegion ?? '').isNotEmpty)
             Padding(
@@ -282,6 +288,7 @@ class _CategoryStrip extends StatelessWidget {
                 label: Text('محليات ${localRegion!}'),
                 selected: selected == kLocalCategoryKey,
                 onSelected: (_) => onSelect(kLocalCategoryKey),
+                showCheckmark: false,
               ),
             ),
           for (final category in categories)
@@ -291,6 +298,7 @@ class _CategoryStrip extends StatelessWidget {
                 label: Text(category),
                 selected: selected == category,
                 onSelected: (_) => onSelect(category),
+                showCheckmark: false,
               ),
             ),
         ],

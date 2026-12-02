@@ -92,5 +92,94 @@ class SettingsController extends AsyncNotifier<AppSettings> {
   }
 }
 
+/// إعدادات الإشعارات المحلية.
+class NotificationSettings {
+  const NotificationSettings({
+    required this.enabled,
+    required this.permissionExplained,
+    required this.disabledCategories,
+  });
+
+  final bool enabled;
+  final bool permissionExplained;
+  final Set<String> disabledCategories;
+
+  bool isCategoryEnabled(String category) =>
+      !disabledCategories.contains(category);
+
+  NotificationSettings copyWith({
+    bool? enabled,
+    bool? permissionExplained,
+    Set<String>? disabledCategories,
+  }) {
+    return NotificationSettings(
+      enabled: enabled ?? this.enabled,
+      permissionExplained: permissionExplained ?? this.permissionExplained,
+      disabledCategories: disabledCategories ?? this.disabledCategories,
+    );
+  }
+
+  static const defaults = NotificationSettings(
+    enabled: false,
+    permissionExplained: false,
+    disabledCategories: <String>{},
+  );
+}
+
+final AsyncNotifierProvider<NotificationSettingsController,
+    NotificationSettings> notificationSettingsProvider = AsyncNotifierProvider<
+        NotificationSettingsController, NotificationSettings>(
+  NotificationSettingsController.new,
+  retry: _noRetry,
+);
+
+class NotificationSettingsController
+    extends AsyncNotifier<NotificationSettings> {
+  @override
+  Future<NotificationSettings> build() async {
+    final prefs = ref.read(preferencesProvider);
+    return NotificationSettings(
+      enabled: await prefs.getNotificationsEnabled(),
+      permissionExplained: await prefs.getNotificationPermissionExplained(),
+      disabledCategories: await prefs.getDisabledNotificationCategories(),
+    );
+  }
+
+  Future<void> setEnabled(bool value) async {
+    final current = state.value ?? NotificationSettings.defaults;
+    state = AsyncData(current.copyWith(enabled: value));
+    await ref.read(preferencesProvider).setNotificationsEnabled(value);
+  }
+
+  Future<void> markPermissionExplained() async {
+    final current = state.value ?? NotificationSettings.defaults;
+    if (current.permissionExplained) return;
+    state = AsyncData(current.copyWith(permissionExplained: true));
+    await ref.read(preferencesProvider).setNotificationPermissionExplained(true);
+  }
+
+  Future<void> setCategoryEnabled(String category, bool enabled) async {
+    final current = state.value ?? NotificationSettings.defaults;
+    final updated = <String>{...current.disabledCategories};
+    if (enabled) {
+      updated.remove(category);
+    } else {
+      updated.add(category);
+    }
+    state = AsyncData(current.copyWith(disabledCategories: updated));
+    await ref
+        .read(preferencesProvider)
+        .setNotificationCategoryEnabled(category, enabled);
+  }
+
+  Future<void> reset() async {
+    state = const AsyncData(NotificationSettings.defaults);
+    final prefs = ref.read(preferencesProvider);
+    await prefs.setNotificationsEnabled(false);
+    await prefs.setNotificationPermissionExplained(false);
+    await prefs.setDisabledNotificationCategories(<String>{});
+  }
+}
+
 /// لا إعادة محاولة تلقائية للمزوّدات التي تحفظ حالة أو تكتب في قاعدة البيانات.
 Duration? _noRetry(int retryCount, Object error) => null;

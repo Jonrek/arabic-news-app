@@ -80,10 +80,10 @@ String currencyForCountry(String? countryCode) {
 String currencyForCountryCode(String? countryCode) => currencyForCountry(countryCode);
 
 const Map<String, String> kCountryNames = <String, String>{
-  'EG': '???',
+  'EG': 'مصر',
   'SA': 'السعودية',
   'AE': 'الإمارات',
-  'QA': '???',
+  'QA': 'قطر',
   'KW': 'الكويت',
   'BH': 'البحرين',
   'OM': 'عُمان',
