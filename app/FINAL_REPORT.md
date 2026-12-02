@@ -77,6 +77,7 @@
 | `python backend/validator.py public_data` | ✅ الملفات الستة كلها `[ok]` |
 | `flutter build web --release --no-web-resources-cdn` | ✅ نجح (`√ Built build\web`) |
 | فحص المصادر الحقيقية | 27 ناجحاً / 5 فاشلاً (التفاصيل أدناه) |
+| `GitHub Actions / CI` (`.github/workflows/ci.yml`) | ⚠️ **فشل بدء التشغيل** — سبب من مسار GitHub نفسه: «The job was not started because recent account payments have failed or your spending limit needs to be increased». تعذّر تنفيذ أي خطوة (Flutter/Backend) بسبب حالة فوترة/حد إنفاق على حساب **Jonrek**؛ أي أن ملف الـ workflow **صالح**، المشكلة محسوبية وليست خطأً في الكود. |
 
 ### المصادر الفاشلة (بدون تجاوز)
 
