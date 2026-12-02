@@ -217,3 +217,59 @@ flutter build web --release --no-web-resources-cdn \
 - أُعيد تنفيذ فحص QA على بناء Web جديد: **بدون أخطاء**.
 - **فشل بناء `flutter build apk --debug`** في هذه البيئة (تعذّر حل plugin Android Gradle `9.0.1` عبر Gradle) — البناء لم يُسلَّم بعد.
 - المتطلبات الخارجية المتبقية: Cloudflare token، FCM Service Account/VAPID/Web push، تدوير PAT، توقيع Android — وجميعها غير مكتملة.
+
+---
+
+## 11) اكتشاف أسرار ومتغيرات GitHub الحالية (المرحلة الجديدة — 2026-12-02)
+
+### ما تم فحصه عبر GitHub CLI
+
+| الأمر | النتيجة |
+|---|---|
+| `gh auth status` | ✅ حساب **Jonrek**، جلسة نشطة، scopes: gist, read:org, repo, workflow |
+| `gh api user` | ✅ `Jonrek` (id 188571991) |
+| `gh secret list -R Jonrek/arabic-news-app` | ✅ `CLOUDFLARE_API_TOKEN` · ✅ `FCM_SERVICE_ACCOUNT_JSON` |
+| `gh variable list -R Jonrek/arabic-news-app` | ✅ `CLOUDFLARE_ACCOUNT_ID` = `182e95d4ab4a664889679f123b12ef22` |
+
+### توافق الربط مع Workflows
+
+| المتسلسل | الاسم | الموقع | الحالة |
+|---|---|---|---|
+| Secret | `CLOUDFLARE_API_TOKEN` | `fetch_and_publish.yml` | ✅ موجود ومستخدم في خط النشر |
+| Secret | `FCM_SERVICE_ACCOUNT_JSON` | `send_notification.yml` + `fetch_and_publish.yml` | ✅ موجود ومستخدم (dry-run افتراضي) |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | (بالمفعّل عبر Secrets في Workflow) | ✅ موجود |
+| Variable | `CLOUDFLARE_PAGES_PROJECT` | `fetch_and_publish.yml` | ❌ غير موجود — لذلك خطوات البناء/النشر (Build/Deploy) **مستبعدة حالياً** (شرطها `vars.CLOUDFLARE_PAGES_PROJECT != ''`) |
+| Variable | `PUBLIC_DATA_BASE_URL` | `fetch_and_publish.yml` | ❌ غير موجود — مفقود مكمل لغرض النشر |
+| Variable | `ENABLE_BREAKING_NOTIFICATIONS` | `fetch_and_publish.yml` | ❌ غير موجود (افتراضياً: الإرسال المحمي مستثنى) |
+| Variable | `BREAKING_NOTIFICATION_THRESHOLD` | `send_notification.yml` / `fetch_and_publish.yml` | ❌ غير موجود (افتراضياً: 9) |
+
+### Workflow النشر
+
+- ملف `.github/workflows/fetch_and_publish.yml` **متوافق** مع الأسرار/المتغيرات الموجودة؛ خط النشر يستخدم `secrets.CLOUDFLARE_API_TOKEN` + `secrets.CLOUDFLARE_ACCOUNT_ID` + `vars.CLOUDFLARE_PAGES_PROJECT`.
+- بسبب غياب `vars.CLOUDFLARE_PAGES_PROJECT`، تبقى خطوات Flutter Web Build وDeploy مُستبعدة من التنفيذ حتى تُضبط القيمة.
+
+### Workflow الإشعارات
+
+- `.github/workflows/send_notification.yml` يستخدم `secrets.FCM_SERVICE_ACCOUNT_JSON` مباشرة، ويُجرّ اختبار dry-run افتراضياً.
+
+### حالة التحقق من Cloudflare (Phase 2)
+
+- التحقق عبر Cloudflare API Token لم يُنفَّذ في هذه الجلسة لأن GitHub Actions محجوبة حالياً (Billing).
+- البت في النطاق (`pages.dev` / custom domain) واسم المشروع (مثل: `arabic-news`) يتطلبان المتغيرات الناقصة.
+
+### تشخيص Gradle (Phase 8)
+
+- Flutter `3.44.4` + Gradle wrapper `9.1.0` + AGP `9.0.1` + Kotlin `2.3.20` + google-services `4.4.4`.
+- `flutter build apk --debug` فشل: «Plugin com.android.application:9.0.1 was not found».
+- مسارات ملفات AGP عبر `dl.google.com` أعيدت استجابة `404` (تعذّر التحقق من توفر الإصدار عبر هذه المسارات)، كما أن Gradle cache محلي لا يحتوي على أية أجزاء AGP.
+- **قرار:** عدم تغيير الإصدارات عشوائياً (وفق تعليمات المرحلة) — البناء يحتاج إصلاح بيئي/إصدار متاح.
+
+---
+
+## الخاتمة والتسليم النهائي لهذه الجولة
+
+- الكود المعدّل (بانر/بطاقة/قائمة/أسعار) مضمّن في HEAD `9415b63` ومُرفع.
+- فحصان قبليان خضراان: `flutter analyze` و`flutter test` (59/59).
+- فحص QA Web جديد: بدون أخطاء.
+- بناء APK Debug: **فشل** (قيد المشروع/البيئة).
+- النشر على Cloudflare: **معلق** على ضبط `CLOUDFLARE_PAGES_PROJECT` + `PUBLIC_DATA_BASE_URL` واستكمال Billing لـ GitHub Actions.
