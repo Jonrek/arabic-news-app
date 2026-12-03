@@ -273,3 +273,68 @@ flutter build web --release --no-web-resources-cdn \
 - فحص QA Web جديد: بدون أخطاء.
 - بناء APK Debug: **فشل** (قيد المشروع/البيئة).
 - النشر على Cloudflare: **معلق** على ضبط `CLOUDFLARE_PAGES_PROJECT` + `PUBLIC_DATA_BASE_URL` واستكمال Billing لـ GitHub Actions.
+
+---
+
+## 12) تنفيذ بناء Android Debug APK عبر GitHub Actions (2026-12-04)
+
+### معلومات التنفيذ
+
+| البند | القيمة |
+|---|---|
+| فرع البناء | `ci/android-apk` (من `origin/main` @ `4e9ddf3`) |
+| Pull Request | https://github.com/Jonrek/arabic-news-app/pull/1 (مفتوح، بدون دمج) |
+| رابط تشغيل CI | https://github.com/Jonrek/arabic-news-app/actions/runs/47200042525 |
+| نتيجة CI | ✅ Success (Build debug APK: 8m10s) |
+| نتيجة Gradle | ✅ نجح `:app:assembleDebug` داخل GitHub Actions |
+| Flutter | 3.44.4 (stable) |
+| Dart | 3.12.2 |
+| Java | Temurin 17 (GitHub runner) |
+| Gradle | 8.11.1 |
+| AGP | 8.9.1 |
+| Kotlin | 2.3.20 |
+| Google Services Plugin | 4.4.4 |
+| NDK | 27.0.12077973 (مثبّت عبر sdkmanager في الـ workflow) |
+
+### Firebase Configuration
+
+- الملف: `app/android/app/google-services.json` (مضاف للمستودع كـ Firebase Client Configuration).
+- `project_id`: `arabic-news-app-51356` ✅
+- `package_name`: `com.arabicnews.arabic_news` ✅
+- لا يحتوي `client_email` / `private_key` / `private_key_id` (ليس Service Account) ✅
+- متوافق مع `app/lib/firebase_options.dart` ✅
+- لم يتم إنشاء Secret مكرر باسم `GOOGLE_SERVICES_JSON`.
+
+### بناء APK
+
+- نوع البناء: **Debug APK** (`flutter build apk --debug`) — ليس Release/AAB.
+- عنوان API المستخدم (مؤقت للاختبار، مثبت الصلاحية): `https://raw.githubusercontent.com/Jonrek/arabic-news-app/main/public_data`
+- تم التحقق من ملفات JSON الستة قبل البناء: `latest.json`, `social.json`, `meta.json`, `app_config.json`, `ads_config.json`, `sources_public.json` (200 + JSON صالح).
+- ملاحظة: `https://arabic-news-app.pages.dev` أعاد NXDOMAIN وقت التنفيذ؛ لذلك لم يُستخدم كعنوان اختبار.
+
+### Artifact وملف APK
+
+| البند | القيمة |
+|---|---|
+| اسم Artifact | `arabic-news-debug-apk` |
+| الاحتفاظ | 14 يومًا |
+| مسار Artifact داخل الـ run | `app/build/app/outputs/flutter-apk/app-debug.apk` |
+| مسار APK على سطح المكتب | `C:\Users\Test\Desktop\ArabicNews-Test.apk` |
+| الحجم | 173600628 bytes (~165.6 MB) |
+| SHA-256 | `B31BC17097ECAA90E2C2825F900BDC263C617A60AB4E9D437CE7F4D1C79D9CF3` |
+| Package Name | `com.arabicnews.arabic_news` |
+| versionCode | `1` |
+| versionName | `1.0.0` |
+
+### التثبيت على الهاتف / FCM
+
+- `adb devices`: لم يتم رصد أي جهاز متصل/مصرّح به في هذه البيئة أثناء التسليم.
+- حالة التثبيت الفعلي: **لم تُنفذ** (لا يوجد جهاز متصل). تم تسليم APK جاهز للتثبيت.
+- حالة اختبار FCM: **لم تُنفذ** (يتطلب تثبيتًا على جهاز فعلي/محاكي مع إعداد FCM).
+- خطوات التثبيت اليدوي: انسخ `ArabicNews-Test.apk` إلى هاتف Android، فعّل التثبيت من المصدر المطلوب، ثم ثبّت الملف.
+
+### قيود والتزامات
+
+- لم يُرفع أي APK إلى Git. لم تُطبع أي أسرار. لم يُستخدم Force Push. لم يُدمج PR.
+- Workflow يدوي فقط (`workflow_dispatch`) في حالته النهائية.
+- Cloudflare Pages ما زال يحتاج تحققًا/إصلاحًا منفصلًا؛ APK الاختباري يستخدم GitHub Raw مؤقتًا.
