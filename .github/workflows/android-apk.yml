@@ -8,13 +8,6 @@ on:
         required: true
         default: 'https://raw.githubusercontent.com/Jonrek/arabic-news-app/main/public_data'
         type: string
-  push:
-    branches: [ci/android-apk]
-    paths:
-      - '.github/workflows/android-apk.yml'
-      - 'app/android/**'
-      - 'app/pubspec.*'
-      - 'app/lib/**'
 
 permissions:
   contents: read
