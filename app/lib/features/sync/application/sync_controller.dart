@@ -65,9 +65,9 @@ Duration? _noRetry(int retryCount, Object error) => null;
 
 final AsyncNotifierProvider<SyncController, SyncState> syncProvider =
     AsyncNotifierProvider<SyncController, SyncState>(
-  SyncController.new,
-  retry: _noRetry,
-);
+      SyncController.new,
+      retry: _noRetry,
+    );
 
 /// مزامنة الملفات الستة بشكل مستقل: فشل ملف لا يُسقط البقية.
 class SyncController extends AsyncNotifier<SyncState> {
@@ -89,158 +89,180 @@ class SyncController extends AsyncNotifier<SyncState> {
 
   Future<void> syncNow() async {
     final initial = state.value;
-    if (initial == null || !initial.isConfigured || initial.status == SyncStatus.running) {
+    if (initial == null ||
+        !initial.isConfigured ||
+        initial.status == SyncStatus.running) {
       return;
     }
 
     state = AsyncData(initial.copyWith(status: SyncStatus.running));
 
-    final endpoints = ref.read(apiEndpointsProvider);
-    final client = ref.read(httpClientProvider);
-    final prefs = ref.read(preferencesProvider);
-    final hasLocalArticles = await ref.read(articlesDaoProvider).count() > 0;
-    final hasLocalSocial = (await ref.read(socialDaoProvider).getAll()).isNotEmpty;
-    final hasLocalSources = (await ref.read(sourcesDaoProvider).watchSources().first).isNotEmpty;
+    try {
+      final endpoints = ref.read(apiEndpointsProvider);
+      final client = ref.read(httpClientProvider);
+      final prefs = ref.read(preferencesProvider);
+      final hasLocalArticles = await ref.read(articlesDaoProvider).count() > 0;
+      final hasLocalSocial =
+          (await ref.read(socialDaoProvider).getAll()).isNotEmpty;
+      final hasLocalSources =
+          (await ref.read(sourcesDaoProvider).watchSources().first).isNotEmpty;
 
-    final results = await Future.wait<_EndpointResult>([
-      for (final endpoint in RemoteEndpoint.values)
-        _fetch(
-          endpoint,
-          endpoints,
-          client,
-          prefs,
-          forceFresh: _shouldForceFresh(
+      final results = await Future.wait<_EndpointResult>([
+        for (final endpoint in RemoteEndpoint.values)
+          _fetch(
             endpoint,
-            hasLocalArticles: hasLocalArticles,
-            hasLocalSocial: hasLocalSocial,
-            hasLocalSources: hasLocalSources,
+            endpoints,
+            client,
+            prefs,
+            forceFresh: _shouldForceFresh(
+              endpoint,
+              hasLocalArticles: hasLocalArticles,
+              hasLocalSocial: hasLocalSocial,
+              hasLocalSources: hasLocalSources,
+            ),
           ),
+      ]);
+
+      final errors = <String, String>{};
+      for (var i = 0; i < results.length; i++) {
+        final failure = results[i].error;
+        if (failure != null) {
+          errors[RemoteEndpoint.values[i].fileName] = failure;
+        }
+      }
+
+      var articlesWritten = 0;
+      var postsWritten = 0;
+      var sourcesWritten = 0;
+      DateTime? generatedAt;
+
+      // الأخبار / المنشورات / المصادر تُكتب بعد التحقق الناجح فقط.
+      final latest = results[RemoteEndpoint.latest.index];
+      if (latest.json != null) {
+        try {
+          final feed = LatestFeed.fromJson(latest.json!);
+          await ref
+              .read(articlesDaoProvider)
+              .upsertCloudArticles(feed.articles);
+          articlesWritten = feed.articles.length;
+          generatedAt = feed.generatedAt;
+        } catch (error) {
+          errors['latest.json'] = _message(error);
+        }
+      }
+
+      final social = results[RemoteEndpoint.social.index];
+      if (social.json != null) {
+        try {
+          final feed = SocialFeed.fromJson(social.json!);
+          await ref.read(socialDaoProvider).replaceAll(feed.posts);
+          postsWritten = feed.posts.length;
+        } catch (error) {
+          errors['social.json'] = _message(error);
+        }
+      }
+
+      final sources = results[RemoteEndpoint.sourcesPublic.index];
+      if (sources.json != null) {
+        try {
+          final payload = SourcesPayload.fromJson(sources.json!);
+          await ref
+              .read(sourcesDaoProvider)
+              .upsertPublicSources(payload.sources);
+          sourcesWritten = payload.sources.length;
+          await prefs
+              .setCachedConfig(ConfigCacheKeys.sourcesPublic, <String, dynamic>{
+                'schema_version': 1,
+                'sources': payload.sources.map((s) => s.toJson()).toList(),
+              });
+        } catch (error) {
+          errors['sources_public.json'] = _message(error);
+        }
+      }
+
+      final appConfig = results[RemoteEndpoint.appConfig.index];
+      if (appConfig.json != null) {
+        try {
+          await ref.read(appConfigProvider.notifier).apply(appConfig.json!);
+        } catch (error) {
+          errors['app_config.json'] = _message(error);
+        }
+      }
+
+      final ads = results[RemoteEndpoint.adsConfig.index];
+      if (ads.json != null) {
+        try {
+          await ref.read(adsConfigProvider.notifier).apply(ads.json!);
+        } catch (error) {
+          errors['ads_config.json'] = _message(error);
+        }
+      }
+
+      final meta = results[RemoteEndpoint.meta.index];
+      if (meta.json != null) {
+        try {
+          ref.read(metaInfoProvider.notifier).apply(meta.json!);
+        } catch (error) {
+          errors['meta.json'] = _message(error);
+        }
+      }
+
+      await ref.read(articlesDaoProvider).cleanupOldArticles(days: 7);
+      await ref.read(socialDaoProvider).cleanupOld(days: 30);
+
+      final now = DateTime.now().toUtc();
+      await prefs.setLastSync(now);
+      if (generatedAt != null) await prefs.setLastGenerated(generatedAt);
+
+      if (!ref.mounted) return;
+
+      final hasLocalData = await _hasAnyLocalData();
+      final hasNewData =
+          articlesWritten > 0 || postsWritten > 0 || sourcesWritten > 0;
+      final status = errors.isEmpty
+          ? SyncStatus.success
+          : (hasNewData || hasLocalData)
+          ? SyncStatus.partial
+          : SyncStatus.failed;
+
+      final message = switch (status) {
+        SyncStatus.success => hasNewData ? 'تم تحديث الأخبار' : '',
+        SyncStatus.partial when hasLocalData =>
+          'تعذر تحديث بعض المحتوى، وتُعرض آخر نسخة محفوظة.',
+        SyncStatus.partial =>
+          'تعذر تحديث بعض المحتوى حالياً، ولا توجد بيانات محفوظة.',
+        SyncStatus.failed when hasLocalData =>
+          'تعذر تحديث الأخبار، وتُعرض نسخة محفوظة.',
+        SyncStatus.failed =>
+          'تعذر تحديث الأخبار حالياً، ولا توجد بيانات محفوظة.',
+        _ => '',
+      };
+
+      state = AsyncData(
+        SyncState(
+          status: status,
+          isConfigured: true,
+          lastSync: now,
+          generatedAt: generatedAt ?? initial.generatedAt,
+          articlesWritten: articlesWritten,
+          postsWritten: postsWritten,
+          sourcesWritten: sourcesWritten,
+          message: message,
+          endpointErrors: Map<String, String>.unmodifiable(errors),
         ),
-    ]);
-
-    final errors = <String, String>{};
-    for (var i = 0; i < results.length; i++) {
-      final failure = results[i].error;
-      if (failure != null) errors[RemoteEndpoint.values[i].fileName] = failure;
+      );
+    } catch (error) {
+      // ضمان ألا تبقى الحالة "running" إلى الأبد عند أي خطأ غير متوقع.
+      if (!ref.mounted) return;
+      state = AsyncData(
+        initial.copyWith(
+          status: SyncStatus.failed,
+          message: initial.isConfigured
+              ? 'تعذر تحديث الأخبار حالياً. تحقق من الاتصال وحاول مرة أخرى.'
+              : initial.message,
+        ),
+      );
     }
-
-    var articlesWritten = 0;
-    var postsWritten = 0;
-    var sourcesWritten = 0;
-    DateTime? generatedAt;
-
-    // الأخبار / المنشورات / المصادر تُكتب بعد التحقق الناجح فقط.
-    final latest = results[RemoteEndpoint.latest.index];
-    if (latest.json != null) {
-      try {
-        final feed = LatestFeed.fromJson(latest.json!);
-        await ref.read(articlesDaoProvider).upsertCloudArticles(feed.articles);
-        articlesWritten = feed.articles.length;
-        generatedAt = feed.generatedAt;
-      } catch (error) {
-        errors['latest.json'] = _message(error);
-      }
-    }
-
-    final social = results[RemoteEndpoint.social.index];
-    if (social.json != null) {
-      try {
-        final feed = SocialFeed.fromJson(social.json!);
-        await ref.read(socialDaoProvider).replaceAll(feed.posts);
-        postsWritten = feed.posts.length;
-      } catch (error) {
-        errors['social.json'] = _message(error);
-      }
-    }
-
-    final sources = results[RemoteEndpoint.sourcesPublic.index];
-    if (sources.json != null) {
-      try {
-        final payload = SourcesPayload.fromJson(sources.json!);
-        await ref.read(sourcesDaoProvider).upsertPublicSources(payload.sources);
-        sourcesWritten = payload.sources.length;
-        await prefs.setCachedConfig(
-          ConfigCacheKeys.sourcesPublic,
-          <String, dynamic>{
-            'schema_version': 1,
-            'sources': payload.sources.map((s) => s.toJson()).toList(),
-          },
-        );
-      } catch (error) {
-        errors['sources_public.json'] = _message(error);
-      }
-    }
-
-    final appConfig = results[RemoteEndpoint.appConfig.index];
-    if (appConfig.json != null) {
-      try {
-        await ref.read(appConfigProvider.notifier).apply(appConfig.json!);
-      } catch (error) {
-        errors['app_config.json'] = _message(error);
-      }
-    }
-
-    final ads = results[RemoteEndpoint.adsConfig.index];
-    if (ads.json != null) {
-      try {
-        await ref.read(adsConfigProvider.notifier).apply(ads.json!);
-      } catch (error) {
-        errors['ads_config.json'] = _message(error);
-      }
-    }
-
-    final meta = results[RemoteEndpoint.meta.index];
-    if (meta.json != null) {
-      try {
-        ref.read(metaInfoProvider.notifier).apply(meta.json!);
-      } catch (error) {
-        errors['meta.json'] = _message(error);
-      }
-    }
-
-    await ref.read(articlesDaoProvider).cleanupOldArticles(days: 7);
-    await ref.read(socialDaoProvider).cleanupOld(days: 30);
-
-    final now = DateTime.now().toUtc();
-    await prefs.setLastSync(now);
-    if (generatedAt != null) await prefs.setLastGenerated(generatedAt);
-
-    if (!ref.mounted) return;
-
-    final hasLocalData = await _hasAnyLocalData();
-    final hasNewData = articlesWritten > 0 || postsWritten > 0 || sourcesWritten > 0;
-    final status = errors.isEmpty
-        ? SyncStatus.success
-        : (hasNewData || hasLocalData)
-            ? SyncStatus.partial
-            : SyncStatus.failed;
-
-    final message = switch (status) {
-      SyncStatus.success => hasNewData ? 'تم تحديث الأخبار' : '',
-      SyncStatus.partial when hasLocalData =>
-        'تعذر تحديث بعض المحتوى، وتُعرض آخر نسخة محفوظة.',
-      SyncStatus.partial =>
-        'تعذر تحديث بعض المحتوى حالياً، ولا توجد بيانات محفوظة.',
-      SyncStatus.failed when hasLocalData =>
-        'تعذر تحديث الأخبار، وتُعرض نسخة محفوظة.',
-      SyncStatus.failed =>
-        'تعذر تحديث الأخبار حالياً، ولا توجد بيانات محفوظة.',
-      _ => '',
-    };
-
-    state = AsyncData(
-      SyncState(
-        status: status,
-        isConfigured: true,
-        lastSync: now,
-        generatedAt: generatedAt ?? initial.generatedAt,
-        articlesWritten: articlesWritten,
-        postsWritten: postsWritten,
-        sourcesWritten: sourcesWritten,
-        message: message,
-        endpointErrors: Map<String, String>.unmodifiable(errors),
-      ),
-    );
   }
 
   Future<_EndpointResult> _fetch(
@@ -273,7 +295,8 @@ class SyncController extends AsyncNotifier<SyncState> {
           } on ApiException catch (retryError) {
             if (retryError.statusCode == 304) {
               return const _EndpointResult(
-                error: 'الخادم أبلغ بعدم وجود تغييرات، لكن لا توجد بيانات محلية محفوظة لهذا الملف.',
+                error:
+                    'الخادم أبلغ بعدم وجود تغييرات، لكن لا توجد بيانات محلية محفوظة لهذا الملف.',
               );
             }
             return _EndpointResult(error: retryError.userMessage);
