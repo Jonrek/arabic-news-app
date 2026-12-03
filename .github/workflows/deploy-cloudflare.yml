@@ -106,7 +106,13 @@ jobs:
             echo "attempt $attempt: / -> $code"
             sleep 6
           done
-          for f in index.html latest.json social.json meta.json app_config.json ads_config.json sources_public.json; do
+          root_code=$(curl -sL -o /tmp/index.html -w '%{http_code}' "$WORKER_URL/")
+          echo "index -> $root_code"
+          if [ "$root_code" != "200" ] || ! grep -qi "flutter" /tmp/index.html; then
+            echo "::error::Flutter index not served at $WORKER_URL/"
+            exit 1
+          fi
+          for f in latest.json social.json meta.json app_config.json ads_config.json sources_public.json; do
             code=$(curl -s -o "/tmp/$f" -w '%{http_code}' "$WORKER_URL/$f")
             echo "$f -> $code"
             if [ "$code" != "200" ]; then
