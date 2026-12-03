@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "732415566372",
+    "project_id": "arabic-news-app-51356",
+    "storage_bucket": "arabic-news-app-51356.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:732415566372:android:5f406bf2e0325cff53eeb1",
+        "android_client_info": {
+          "package_name": "com.arabicnews.arabic_news"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFQJyrcljPiMuQMQeXdUcqraEZM6hQ-vY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
