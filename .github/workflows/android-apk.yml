@@ -32,7 +32,7 @@ jobs:
       run:
         working-directory: app
     env:
-      API_BASE_URL: ${{ inputs.api_base_url }}
+      API_BASE_URL: ${{ inputs.api_base_url || 'https://raw.githubusercontent.com/Jonrek/arabic-news-app/main/public_data' }}
 
     steps:
       - name: Checkout
