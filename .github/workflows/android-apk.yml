@@ -6,8 +6,12 @@ on:
       api_base_url:
         description: 'Base URL serving the 6 JSON files (latest, social, meta, app_config, ads_config, sources_public)'
         required: true
-        default: 'https://raw.githubusercontent.com/Jonrek/arabic-news-app/main/public_data'
+        default: 'https://arabic-news-app.jonrek64.workers.dev'
         type: string
+  push:
+    branches: [ci/android-apk]
+    paths:
+      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: read
@@ -25,7 +29,7 @@ jobs:
       run:
         working-directory: app
     env:
-      API_BASE_URL: ${{ inputs.api_base_url || 'https://raw.githubusercontent.com/Jonrek/arabic-news-app/main/public_data' }}
+      API_BASE_URL: ${{ inputs.api_base_url || 'https://arabic-news-app.jonrek64.workers.dev' }}
 
     steps:
       - name: Checkout
@@ -72,6 +76,13 @@ jobs:
       - name: Verify API base URL (6 JSON files)
         run: |
           set -euo pipefail
+          case "$API_BASE_URL" in
+            *raw.githubusercontent.com*|*localhost*|*127.0.0.1*)
+              echo "::error::Refusing non-production API base URL: $API_BASE_URL"
+              exit 1
+              ;;
+          esac
+          echo "$API_BASE_URL" | grep -q "arabic-news-app.jonrek64.workers.dev"
           for f in latest.json social.json meta.json app_config.json ads_config.json sources_public.json; do
             echo "Checking $API_BASE_URL/$f"
             curl -fsSL --retry 3 --retry-delay 2 --max-time 30 "$API_BASE_URL/$f" -o "/tmp/$f"
@@ -95,7 +106,7 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: arabic-news-debug-apk
+          name: arabic-news-cloudflare-debug-apk
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
