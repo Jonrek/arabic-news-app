@@ -1,10 +1,12 @@
 # التقرير النهائي — تطبيق «أخبار»
 
-> **التاريخ:** 2026-12-02 (UTC)
+> **التاريخ الأصلي:** 2026-12-02 (UTC) — **آخر تحديث:** 2026-12-04 (UTC)
 > **المستودع:** <https://github.com/Jonrek/arabic-news-app> — خاص (Private)
 > **الفرع:** `main`
 > **النطاق المنفَّذ:** واجهة Flutter + خط البيانات الخلفي + النشر الآلي + فحص Chrome حقيقي + التوثيق + الأمان.
 > **خارج النطاق (بناءً على طلب صريح):** لم يُنشأ APK أو AAB أو أي ملف تثبيت.
+>
+> ⚠️ **تحديث 2026-12-04:** أُلغيَ هذا الاستثناء. نُشر التطبيق فعلياً على **Cloudflare Workers (Static Assets)** وأُعيد بناء **Debug APK** بعنوان الإنتاج. التفاصيل الكاملة في القسم **13** الذي يُحدّث ويَنسخ ما يخالفه في الأقسام السابقة (خصوصاً الأقسام 1 و7 و8 و10 و12).
 
 ---
 
@@ -338,3 +340,202 @@ flutter build web --release --no-web-resources-cdn \
 - لم يُرفع أي APK إلى Git. لم تُطبع أي أسرار. لم يُستخدم Force Push. لم يُدمج PR.
 - Workflow يدوي فقط (`workflow_dispatch`) في حالته النهائية.
 - Cloudflare Pages ما زال يحتاج تحققًا/إصلاحًا منفصلًا؛ APK الاختباري يستخدم GitHub Raw مؤقتًا.
+
+---
+
+## 13) النشر على Cloudflare Workers + إعادة بناء APK الإنتاجي (2026-12-04)
+
+> هذا القسم **يُلغي ويستبدل** كل ما ورد سابقاً عن «Cloudflare Pages» أو «GitHub Raw» أو «فشل APK» أو «لا نشر». كل الأرقام أدناه مأخوذة من تشغيلات GitHub Actions وفحص المتصفح الفعلي وملف APK نفسه.
+
+### 1) الخلاصة التنفيذية
+
+نُشر التطبيق على الخدمة الحالية **`arabic-news-app`** بنمط **Workers Static Assets** (وليس Pages)، وأصبح متاحاً على النطاق العام:
+
+**<https://arabic-news-app.jonrek64.workers.dev>**
+
+وعمل الموقع فعلياً: تُحمَّل واجهة Flutter، وتُعرض **200 مقالة** حقيقية من `latest.json`، ويعمل البحث والتنقل وفتح الخبر، دون أي أخطاء Console. ثم أُعيد بناء **Debug APK** بعنوان الإنتاج نفسه وسُلِّم على سطح المكتب.
+
+### 2) نوع الخدمة: Worker وليس Pages
+
+| البند | القيمة |
+|---|---|
+| اسم الخدمة | `arabic-news-app` (الخدمة القائمة — لم تُحذف ولم يُنشأ بديل) |
+| النوع | Cloudflare **Worker** مع **Static Assets** |
+| `has_assets` قبل التغيير | `false` (قالب Hello World من `dash_template`) |
+| Pages Project | **لم يُستخدم**؛ لا مشروع Pages فعلي، والنطاق `arabic-news-app.pages.dev` بقي غير صالح |
+| أمر النشر | `npx wrangler deploy --config wrangler.jsonc` (ممنوع `wrangler pages deploy`) |
+
+### 3) إعداد `wrangler.jsonc`
+
+```jsonc
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "arabic-news-app",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./app/build/web",
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true
+}
+```
+
+- لا يوجد مفتاح `main` (لا سكربت Worker؛ أصول ثابتة فقط).
+- `not_found_handling = single-page-application` لخدمة `index.html` عند المسارات الداخلية.
+- `workers_dev = true` لتفعيل النطاق العام.
+
+### 4) مسار النشر (GitHub Actions)
+
+| البند | القيمة |
+|---|---|
+| Workflow | `.github/workflows/deploy-cloudflare.yml` |
+| التشغيل | `workflow_dispatch` + `push` على `main`/`ci/android-apk` عند تغيّر `app/**` أو `public_data/**` أو `wrangler.jsonc` |
+| Flutter | 3.44.4 (stable) داخل Actions — لا اعتماد على Cloudflare Build |
+| Wrangler | 4.169.1 (مثبّت) |
+| Build | `flutter build web --release --no-web-resources-cdn --dart-define=NEWS_API_BASE_URL=...` |
+| التشغيل الناجح | [#47215854021](https://github.com/Jonrek/arabic-news-app/actions/runs/47215854021) — ✅ Success (2m57s) |
+| Version ID الحالي | `a3afb6c9-554e-404c-82fb-270c2bc8629a` |
+
+كذلك حُوِّل النشر في `.github/workflows/fetch_and_publish.yml` من `wrangler pages deploy` إلى `wrangler deploy --config wrangler.jsonc` مع الحفاظ على بناء Flutter ونسخ JSON.
+
+### 5) الأسرار والمتغيرات
+
+| الاسم | النوع | الاستخدام | الحالة |
+|---|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secret | توثيق Wrangler | ✅ يعمل مع Account APIs |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | تحديد الحساب | ✅ `182e95d4ab4a664889679f123b12ef22` |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | مطابق للـ Secret | ✅ متطابق |
+| `PUBLIC_DATA_BASE_URL` | Variable | عنوان JSON للبناء | ✅ حُدِّث إلى نطاق Worker |
+
+- لم تُطبع أي أسرار، ولم تُمرَّر في Arguments ظاهرة.
+- ملاحظة: `CLOUDFLARE_API_TOKEN` لا يملك صلاحية **Workers Builds** (`/accounts/{id}/builds/workers` → HTTP 401 code 12006)، لذلك لم يُعطَّل Cloudflare Build القديم عبر API؛ لا ضرر لأنه غير مستخدم في مسار النشر الجديد.
+
+### 6) عنوان الإنتاج الموحَّد
+
+```
+NEWS_API_BASE_URL = https://arabic-news-app.jonrek64.workers.dev
+PUBLIC_DATA_BASE_URL = https://arabic-news-app.jonrek64.workers.dev
+```
+
+- الاسم في `--dart-define` هو `NEWS_API_BASE_URL` (وليس `PUBLIC_DATA_BASE_URL`).
+- لا تكرار لـ `/public_data` في العنوان.
+- لا `localhost` ولا `raw.githubusercontent.com` في إعداد الإنتاج.
+
+### 7) بناء الويب ونسخ الملفات الستة
+
+- يُبنى Flutter Web في Actions، ثم تُنسخ الملفات الستة من `public_data/` إلى `app/build/web/`:
+  `latest.json`، `social.json`، `meta.json`، `app_config.json`، `ads_config.json`، `sources_public.json`.
+- يُكتب `_headers` لضبط `Content-Type: application/json; charset=utf-8` وCORS والكاش.
+- تُنفَّذ تحققات قبل النشر: وجود `index.html`، ووجود نطاق Worker في `main.dart.js`، ورفض وجود `raw.githubusercontent.com`، وعدم فراغ كل JSON.
+
+### 8) نتيجة النشر
+
+| البند | النتيجة |
+|---|---|
+| النطاق | <https://arabic-news-app.jonrek64.workers.dev> |
+| الحالة | ✅ نشر ناجح |
+| النشر الأول | `b8695e64-71d9-4dec-a3f3-e831bf6d710a` |
+| النشر الحالي | `a3afb6c9-554e-404c-82fb-270c2bc8629a` |
+| الملفات المرفوعة | 46 أصلاً ثابتاً |
+
+ملاحظة صدق: تشغيل النشر الأول فشل في خطوة **Smoke test** فقط لأنها كانت تطلب `/index.html` مباشرةً، وهذا المسار يعيد `307` إلى `/`. أُصلح الفحص ليقيس الجذر `/` (مع متابعة التحويل) ويقرأ `index.html`، ثم نجح التشغيل الأخير بالكامل.
+
+### 9) التحقق من الملفات الستة عبر النطاق العام
+
+| المسار | HTTP | Content-Type | الحجم (بايت) | JSON صالح |
+|---|---:|---|---:|---:|
+| `/` | 200 | `text/html` | 2,648 | — (واجهة Flutter) |
+| `/latest.json` | 200 | `application/json; charset=utf-8` | 288,018 | ✅ |
+| `/social.json` | 200 | `application/json; charset=utf-8` | 55,436 | ✅ |
+| `/meta.json` | 200 | `application/json; charset=utf-8` | 383 | ✅ |
+| `/app_config.json` | 200 | `application/json; charset=utf-8` | 499 | ✅ |
+| `/ads_config.json` | 200 | `application/json; charset=utf-8` | 227 | ✅ |
+| `/sources_public.json` | 200 | `application/json; charset=utf-8` | 4,079 | ✅ |
+
+- `/index.html` يعيد `307` إلى `/` (سلوك طبيعي في Static Assets).
+- لا ملف يُعيد HTML بديلاً؛ كل ملفات `.json` تُعيد JSON صالحاً وغير فارغ.
+
+### 10) التحقق من واجهة Flutter فعلياً في المتصفح
+
+| الفحص | النتيجة |
+|---|---|
+| تحميل Flutter | ✅ `flt-glass-pane` موجود، والعنوان «أخبار» |
+| الأخبار المعروضة | ✅ **200 مقالة** من `latest.json` |
+| أمثلة عناوين ظاهرة | «تشنج بالشعب الهوائية يبعد أليكس ماركيز…»، «الكويت تنضمّ إلى الاتفاقية الأمنية الخليجية»، «مدرب إنتر ميلان…» |
+| البحث | ✅ بحث «السعودية» أعاد **18 نتيجة** |
+| فتح الخبر | ✅ فتح مقال «الحوثيون يهددون باستهداف موانئ سعودية…» بمصدره وتاريخه وملخصه |
+| التنقل | ✅ الأخبار / محليات / الاجتماعية / البحث / المحفوظات |
+| الصور والأصول | ✅ `canvaskit.wasm`، الخطوط، و`drift_worker.dart.js` تُحمَّل بنجاح |
+
+### 11) فحص Console وNetwork
+
+| البند | النتيجة |
+|---|---|
+| أخطاء Console | ✅ **0** |
+| طلبات فاشلة (≥400) | ✅ **0** من أصل 21 طلباً |
+| طلبات الملفات الستة | ✅ كلها 200/304 |
+| `raw.githubusercontent.com` في الشبكة | ✅ **0** |
+| `localhost` / `127.0.0.1` في الشبكة | ✅ **0** |
+
+### 12) معالجة مشكلة «Loading الأبدي»
+
+- أُضيف `try/catch` شامل حول جسم `syncNow()` في `app/lib/features/sync/application/sync_controller.dart`، يضمن الخروج من حالة `running` إلى `failed` عند أي خطأ غير متوقع.
+- يبقى عرض البيانات المحلية متاحاً عند توفرها، مع رسالة مفهومة عند تعذّر التحديث.
+- Timeout الشبكة قائم (15 ثانية افتراضياً) ويُطبَّق لكل طلب.
+- اختبار جديد `app/test/http_timeout_test.dart` يحاكي عميلاً لا يستجيب أبداً، ويثبت أن المزامنة تنتهي خلال المهلة وأن الحالة تصبح `failed` لا `running`. ✅ ناجح.
+
+### 13) إعادة بناء APK (Debug) بعنوان الإنتاج
+
+| البند | القيمة |
+|---|---|
+| Workflow | `.github/workflows/android-apk.yml` |
+| التشغيل | [#47216473537](https://github.com/Jonrek/arabic-news-app/actions/runs/47216473537) — ✅ Success (5m43s) |
+| نوع البناء | **Debug APK** (`flutter build apk --debug`) — ليس Release/AAB |
+| عنوان API | `https://arabic-news-app.jonrek64.workers.dev` |
+| تحقق قبل البناء | ✅ الملفات الستة 200 + JSON صالح، ورُفض `raw.githubusercontent.com`/`localhost` |
+| Artifact | `arabic-news-cloudflare-debug-apk` — احتفاظ 14 يوماً |
+
+### 14) ملف APK المُسلَّم
+
+| البند | القيمة |
+|---|---|
+| المسار | `C:\Users\Test\Desktop\ArabicNews-Cloudflare-Test.apk` |
+| الحجم | `173,600,876` بايت (~165.6 MB) |
+| SHA-256 | `73508F6AED6B46C0E00909AE0BBC6489BE7E653794E01C2268CD7C4E844038FE` |
+
+### 15) بيانات الحزمة (مُتحقَّق منها من داخل APK)
+
+قراءة `AndroidManifest.xml` الثنائي داخل APK نفسه (وليس من ملفات المصدر فقط):
+
+| البند | القيمة |
+|---|---|
+| Package Name | `com.arabicnews.arabic_news` |
+| versionCode | `1` |
+| versionName | `1.0.0` |
+| compileSdk | 36 |
+
+### 16) فحص محتوى APK للعناوين الممنوعة
+
+- ✅ العنوان المُهيَّأ داخل APK هو `https://arabic-news-app.jonrek64.workers.dev`.
+- `raw.githubusercontent.com` ظهر **3 مرات فقط** داخل `kernel_blob.bin`، وكلها **تعليقات توثيق في SDK Flutter** (روابط خرائط أيقونات/صور توضيحية)، وليست أي عنوان بيانات للتطبيق. (بناء Debug/JIT يحتفظ بتعليقات SDK؛ بناء Release/AOT لا يضمّها.)
+- `localhost`/`127.0.0.1` ظهرت داخل `libflutter.so` و`isolate_snapshot_data` فقط، وهي عناوين داخلية لمحرك Flutter (خدمة التصحيح)، وليست مصدر بيانات الإنتاج.
+- لا وجود لـ `/public_data` داخل APK.
+
+### 17) FCM والاختبار على جهاز فعلي
+
+- تكامل FCM القائم **لم يُعَد بناؤه ولم يُحذف** (`google-services.json`، الأذونات، القنوات، المعالج الخلفي).
+- **لا يوجد جهاز Android متصل** في هذه البيئة (`adb devices` فارغ)، لذلك:
+  - لم يُختبر تثبيت APK فعلياً.
+  - **لم يُدَّعَ** نجاح اختبار FCM؛ يبقى «غير مُتحقَّق منه على جهاز حقيقي».
+- التثبيت اليدوي: انسخ `ArabicNews-Cloudflare-Test.apk` إلى الهاتف ثم ثبّته.
+
+### 18) الالتزامات والقيود
+
+- ✅ لم يُرفع أي APK إلى Git.
+- ✅ لم تُطبع أي أسرار ولم تُعَد إدخالها.
+- ✅ لم يُستخدم Force Push.
+- ✅ لم يُدمج PR #1 تلقائياً (بقي مفتوحاً).
+- ✅ لم تُرسَل إشعارات جماعية.
+- ✅ حُذف Workflow التشخيص المؤقت `cloudflare-discover.yml`.
+- ⚠️ حدود متبقية: Cloudflare Build القديم لم يُعطَّل عبر API (نقص صلاحية)، واختبار FCM/التثبيت الفعلي مؤجل لغياب جهاز.
+- ⚠️ يلزم لاحقاً تدوير PAT المكشوف سابقاً يدوياً من إعدادات GitHub (بند قديم لم يُنفَّذ في هذه الجولة).
