@@ -95,6 +95,7 @@ class SyncController extends AsyncNotifier<SyncState> {
 
     state = AsyncData(initial.copyWith(status: SyncStatus.running));
 
+    try {
     final endpoints = ref.read(apiEndpointsProvider);
     final client = ref.read(httpClientProvider);
     final prefs = ref.read(preferencesProvider);
@@ -241,6 +242,18 @@ class SyncController extends AsyncNotifier<SyncState> {
         endpointErrors: Map<String, String>.unmodifiable(errors),
       ),
     );
+    } catch (error) {
+      // ضمان ألا تبقى الحالة "running" إلى الأبد عند أي خطأ غير متوقع.
+      if (!ref.mounted) return;
+      state = AsyncData(
+        initial.copyWith(
+          status: SyncStatus.failed,
+          message: initial.isConfigured
+              ? 'تعذر تحديث الأخبار حالياً. تحقق من الاتصال وحاول مرة أخرى.'
+              : initial.message,
+        ),
+      );
+    }
   }
 
   Future<_EndpointResult> _fetch(
