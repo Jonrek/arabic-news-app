@@ -30,7 +30,15 @@ jobs:
           CODE=$(echo "$VERIFY" | tail -n1)
           BODY=$(echo "$VERIFY" | sed '$d')
           echo "verify_http=$CODE"
-          echo "$BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); print('success=',d.get('success')); print('status=',d.get('result',{}).get('status')); print('id=',d.get('result',{}).get('id'))"
+          echo "$BODY" | python3 - <<'PY'
+          import sys, json
+          d = json.load(sys.stdin)
+          print('success=', d.get('success'))
+          r = d.get('result') or {}
+          print('status=', r.get('status'))
+          for e in d.get('errors', []):
+              print('error_code=', e.get('code'), 'message=', e.get('message'))
+          PY
 
           echo "--- pages projects ---"
           RESP=$(curl -sS -w "\n%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
