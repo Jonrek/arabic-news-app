@@ -1,0 +1,112 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Base URL serving the 6 JSON files (latest, social, meta, app_config, ads_config, sources_public)'
+        required: true
+        default: 'https://arabic-news-app.jonrek64.workers.dev'
+        type: string
+  push:
+    branches: [ci/android-apk]
+    paths:
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url || 'https://arabic-news-app.jonrek64.workers.dev' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter 3.44.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.4'
+          channel: stable
+          cache: true
+
+      - name: Install Android NDK 27.0.12077973
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973"
+
+      - name: Verify Android/Firebase configuration
+        run: |
+          set -euo pipefail
+          test -f android/app/google-services.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('android/app/google-services.json', encoding='utf-8'))
+          assert d['project_info']['project_id'] == 'arabic-news-app-51356'
+          pkg = d['client'][0]['client_info']['android_client_info']['package_name']
+          assert pkg == 'com.arabicnews.arabic_news', pkg
+          # Guard against accidentally committing a service account.
+          forbidden = {'client_email', 'private_key', 'private_key_id', 'token_uri'}
+          assert not (set(d.keys()) & forbidden), 'service-account-like keys found'
+          print('google-services.json OK:', pkg)
+          PY
+          grep -q 'gradle-8.11.1-all.zip' android/gradle/wrapper/gradle-wrapper.properties
+          grep -q 'com.android.application") version "8.9.1"' android/settings.gradle.kts
+          grep -q 'ndkVersion = "27.0.12077973"' android/app/build.gradle.kts
+          echo "Android config OK"
+
+      - name: Verify API base URL (6 JSON files)
+        run: |
+          set -euo pipefail
+          case "$API_BASE_URL" in
+            *raw.githubusercontent.com*|*localhost*|*127.0.0.1*)
+              echo "::error::Refusing non-production API base URL: $API_BASE_URL"
+              exit 1
+              ;;
+          esac
+          echo "$API_BASE_URL" | grep -q "arabic-news-app.jonrek64.workers.dev"
+          for f in latest.json social.json meta.json app_config.json ads_config.json sources_public.json; do
+            echo "Checking $API_BASE_URL/$f"
+            curl -fsSL --retry 3 --retry-delay 2 --max-time 30 "$API_BASE_URL/$f" -o "/tmp/$f"
+            python3 -c "import json,sys; json.load(open('/tmp/$f',encoding='utf-8')); print('ok')"
+          done
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      - name: Build debug APK
+        run: |
+          flutter build apk --debug \
+            --dart-define=NEWS_API_BASE_URL="$API_BASE_URL"
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arabic-news-cloudflare-debug-apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

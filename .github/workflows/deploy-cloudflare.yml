@@ -1,0 +1,134 @@
+name: Deploy Cloudflare Worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, ci/android-apk]
+    paths:
+      - 'app/**'
+      - 'public_data/**'
+      - 'wrangler.jsonc'
+      - '.github/workflows/deploy-cloudflare.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build Flutter Web and deploy static assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      WORKER_URL: https://arabic-news-app.jonrek64.workers.dev
+      NEWS_API_BASE_URL: https://arabic-news-app.jonrek64.workers.dev
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.44.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        working-directory: app
+        run: flutter test
+
+      - name: Build Flutter Web with production URL
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter build web --release --no-web-resources-cdn \
+            --dart-define=NEWS_API_BASE_URL="$NEWS_API_BASE_URL"
+          test -f build/web/index.html
+          grep -q "arabic-news-app.jonrek64.workers.dev" build/web/main.dart.js
+          if grep -q "raw.githubusercontent.com" build/web/main.dart.js; then
+            echo "::error::GitHub Raw URL found in production build"
+            exit 1
+          fi
+          echo "Flutter Web built with $NEWS_API_BASE_URL"
+
+      - name: Assemble site (Flutter Web + six JSON files)
+        run: |
+          set -euo pipefail
+          cp public_data/latest.json \
+             public_data/social.json \
+             public_data/meta.json \
+             public_data/app_config.json \
+             public_data/ads_config.json \
+             public_data/sources_public.json \
+             app/build/web/
+          cat > app/build/web/_headers <<'EOF'
+          /*.json
+            Content-Type: application/json; charset=utf-8
+            Access-Control-Allow-Origin: *
+            Cache-Control: public, max-age=300, must-revalidate
+
+          /*
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: strict-origin-when-cross-origin
+            X-Frame-Options: SAMEORIGIN
+          EOF
+          for f in latest social meta app_config ads_config sources_public; do
+            test -s "app/build/web/$f.json"
+          done
+          echo "Site assembled at app/build/web"
+
+      - name: Install pinned Wrangler 4.169.1
+        run: npm install --global wrangler@4.169.1
+
+      - name: Deploy Worker static assets
+        run: wrangler deploy --config wrangler.jsonc
+
+      - name: Smoke test public URL
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$WORKER_URL/" || true)
+            if [ "$code" = "200" ]; then break; fi
+            echo "attempt $attempt: / -> $code"
+            sleep 6
+          done
+          root_code=$(curl -sL -o /tmp/index.html -w '%{http_code}' "$WORKER_URL/")
+          echo "index -> $root_code"
+          if [ "$root_code" != "200" ] || ! grep -qi "flutter" /tmp/index.html; then
+            echo "::error::Flutter index not served at $WORKER_URL/"
+            exit 1
+          fi
+          for f in latest.json social.json meta.json app_config.json ads_config.json sources_public.json; do
+            code=$(curl -s -o "/tmp/$f" -w '%{http_code}' "$WORKER_URL/$f")
+            echo "$f -> $code"
+            if [ "$code" != "200" ]; then
+              echo "::error::$f returned $code"
+              exit 1
+            fi
+            case "$f" in
+              *.json) python3 -c "import json,sys; json.load(open('/tmp/$f', encoding='utf-8')); print('json ok')" ;;
+            esac
+          done
+          for f in latest.json social.json meta.json app_config.json ads_config.json sources_public.json; do
+            ct=$(curl -s -o /dev/null -D - "$WORKER_URL/$f" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type"{print $2}')
+            echo "$f content-type: $ct"
+            case "$ct" in
+              application/json*) ;;
+              *) echo "::error::bad content-type for $f: $ct"; exit 1 ;;
+            esac
+          done
+          echo "Smoke test passed for $WORKER_URL"

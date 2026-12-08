@@ -44,6 +44,25 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   bool _autoSyncRequested = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // احتياط لسباق التهيئة: إذا اكتمل تحميل `syncProvider` إلى idle قبل
+    // تسجيل المستمع، فلن تُطلق القيمة الحالية، وقد لا تبدأ المزامنة الأولية.
+    // هذا الفحص بعد أول إطار يضمن بدءها في تلك الحالة فقط.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final value = ref.read(syncProvider).value;
+      if (!_autoSyncRequested &&
+          value != null &&
+          value.isConfigured &&
+          value.status == SyncStatus.idle) {
+        _autoSyncRequested = true;
+        ref.read(syncProvider.notifier).syncNow();
+      }
+    });
+  }
+
   void _goBranch(int index) {
     widget.navigationShell.goBranch(
       index,
@@ -64,11 +83,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           value.isConfigured &&
           value.status == SyncStatus.idle) {
         _autoSyncRequested = true;
-        Future<void>.microtask(
-          () => ref.read(syncProvider.notifier).syncNow(),
-        );
+        Future<void>.microtask(() => ref.read(syncProvider.notifier).syncNow());
       }
-      if (prev?.status == value.status && prev?.message == value.message && prev?.lastSync == value.lastSync) {
+      if (prev?.status == value.status &&
+          prev?.message == value.message &&
+          prev?.lastSync == value.lastSync) {
         return;
       }
       final messenger = ScaffoldMessenger.of(context);
@@ -112,7 +131,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final wide = Responsive.of(context) == ScreenSize.expanded;
     final sync = ref.watch(syncProvider).value;
     final running = sync?.status == SyncStatus.running;
-    final unreadNotifications = ref
+    final unreadNotifications =
+        ref
             .watch(notificationsProvider)
             .value
             ?.where((item) => !item.isRead)
@@ -234,7 +254,9 @@ class _SyncStrip extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: color.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 0.1),
+      color: color.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.2 : 0.1,
+      ),
       child: Text(
         text,
         style: theme.textTheme.labelSmall?.copyWith(color: color),
