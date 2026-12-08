@@ -393,8 +393,8 @@ flutter build web --release --no-web-resources-cdn \
 | Flutter | 3.44.4 (stable) داخل Actions — لا اعتماد على Cloudflare Build |
 | Wrangler | 4.169.1 (مثبّت) |
 | Build | `flutter build web --release --no-web-resources-cdn --dart-define=NEWS_API_BASE_URL=...` |
-| التشغيل الناجح | [#47215854021](https://github.com/Jonrek/arabic-news-app/actions/runs/47215854021) — ✅ Success (2m57s) |
-| Version ID الحالي | `a3afb6c9-554e-404c-82fb-270c2bc8629a` |
+| التشغيل الناجح | [#47215854021](https://github.com/Jonrek/arabic-news-app/actions/runs/47215854021) — ✅ Success (2m57s) · وأحدث نشر [#47220125132](https://github.com/Jonrek/arabic-news-app/actions/runs/47220125132) — ✅ Success (2m37s) |
+| Version ID (لتشغيل #47220125132) | `7ebd4689-a19b-4cb2-8cd9-b83037f2bb4e` |
 
 كذلك حُوِّل النشر في `.github/workflows/fetch_and_publish.yml` من `wrangler pages deploy` إلى `wrangler deploy --config wrangler.jsonc` مع الحفاظ على بناء Flutter ونسخ JSON.
 
@@ -435,7 +435,7 @@ PUBLIC_DATA_BASE_URL = https://arabic-news-app.jonrek64.workers.dev
 | النطاق | <https://arabic-news-app.jonrek64.workers.dev> |
 | الحالة | ✅ نشر ناجح |
 | النشر الأول | `b8695e64-71d9-4dec-a3f3-e831bf6d710a` |
-| النشر الحالي | `a3afb6c9-554e-404c-82fb-270c2bc8629a` |
+| النشر الموثَّق (تشغيل `#47220125132`) | `7ebd4689-a19b-4cb2-8cd9-b83037f2bb4e` |
 | الملفات المرفوعة | 46 أصلاً ثابتاً |
 
 ملاحظة صدق: تشغيل النشر الأول فشل في خطوة **Smoke test** فقط لأنها كانت تطلب `/index.html` مباشرةً، وهذا المسار يعيد `307` إلى `/`. أُصلح الفحص ليقيس الجذر `/` (مع متابعة التحويل) ويقرأ `index.html`، ثم نجح التشغيل الأخير بالكامل.
