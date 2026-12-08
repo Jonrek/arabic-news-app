@@ -480,6 +480,7 @@ PUBLIC_DATA_BASE_URL = https://arabic-news-app.jonrek64.workers.dev
 ### 12) معالجة مشكلة «Loading الأبدي»
 
 - أُضيف `try/catch` شامل حول جسم `syncNow()` في `app/lib/features/sync/application/sync_controller.dart`، يضمن الخروج من حالة `running` إلى `failed` عند أي خطأ غير متوقع.
+- أُصلح سباق المزامنة الأولية في `app_shell.dart`: فحص بعد أول إطار يضمن بدء `syncNow` إذا اكتمل تحميل `syncProvider` إلى `idle` قبل تسجيل المستمع (وإلا فقد تبقى الشاشة فارغة عند أول تشغيل رغم ضبط العنوان).
 - يبقى عرض البيانات المحلية متاحاً عند توفرها، مع رسالة مفهومة عند تعذّر التحديث.
 - Timeout الشبكة قائم (15 ثانية افتراضياً) ويُطبَّق لكل طلب.
 - اختبار جديد `app/test/http_timeout_test.dart` يحاكي عميلاً لا يستجيب أبداً، ويثبت أن المزامنة تنتهي خلال المهلة وأن الحالة تصبح `failed` لا `running`. ✅ ناجح.
