@@ -608,8 +608,11 @@ Worker كانت تُرفض قبل خروجها من الجهاز.
 (إعداد المشروع الحالي)، وهو مناسب للاختبار فقط وليس للنشر على المتجر.
 
 - APK: `app-release.apk` → يُنشر باسم `ArabicNews-Cloudflare-Test.apk`.
+- الحجم: `60,893,380` بايت (~58.1 MB) — بناء Release/AOT (أصغر بكثير من بناء Debug السابق).
+- SHA-256 للـ APK: `2BDE364B51F78B08E3C9D17A17A3CE7F58199152F64D950037B7C0DC144F1209`
 - رابط التنزيل المباشر: `https://github.com/Jonrek/arabic-news-app/releases/download/v1.0.0-cloudflare/ArabicNews-Cloudflare-Test.apk`
 - ملف التحقق: `ArabicNews-Cloudflare-Test.apk.sha256` في نفس الإصدار.
+- بوابة CI تتحقق الآن من **داخل APK الناتج** عبر `aapt2 dump permissions` وتفشل البناء إن غابت `android.permission.INTERNET` أو اختلّ اسم الحزمة.
 
 ### 7) حدود لم تُتجاوَز
 
