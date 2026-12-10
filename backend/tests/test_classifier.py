@@ -327,5 +327,31 @@ class TestAlreadyClassified(unittest.TestCase):
         self.assertEqual(articles[0]["category"], "سياسة")
 
 
+class TestLocalFallbackHonesty(unittest.TestCase):
+    def test_arabic_article_is_labelled_source_arabic(self):
+        article = make_article("خبر عربي", content="نص عربي عن الاقتصاد.")
+        result = local_classify(article)
+        self.assertEqual(result["editorial_style"], "source_arabic")
+        self.assertEqual(result["editorial_status"], "done")
+
+    def test_english_article_does_not_claim_translation(self):
+        article = make_article("Breaking news", content="English content.")
+        article["language"] = "en"
+        result = local_classify(article)
+        self.assertEqual(result["classification_status"], "fallback")
+        self.assertEqual(result["editorial_status"], "pending")
+        self.assertNotIn("editorial_style", result)
+        self.assertNotIn("editorial_title", result)
+
+    def test_untranslated_english_is_skipped_when_providers_fail(self):
+        article = make_article("Breaking news", content="English content.")
+        article["language"] = "en"
+        with mock.patch.object(classifier, "classify_with_gemini") as gemini:
+            articles, stats = classify_articles([article], config(gemini_key=""))
+        gemini.assert_not_called()
+        self.assertEqual(articles, [])
+        self.assertEqual(stats["skipped_untranslated"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
