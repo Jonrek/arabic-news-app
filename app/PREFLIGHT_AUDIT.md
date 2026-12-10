@@ -1,9 +1,9 @@
 # تدقيق ما قبل التنفيذ — تطبيق «أخبار» على Cloudflare
 
-> **وقت اللقطة:** 2026-12-09 ~15:40 UTC
+> **وقت اللقطة:** 2026-12-09 ~15:40 UTC — **آخر تحديث:** 2026-12-10 ~15:05 UTC
 > **المستودع:** <https://github.com/Jonrek/arabic-news-app> — **عام (PUBLIC)**
 > **الفرع الافتراضي:** `main` @ `1d81df8` (دمج PR #1)
-> **فرع العمل:** `ci/android-apk` @ `6a74428` (شجرة الملفات مطابقة تماماً لـ `origin/main`)
+> **فرع العمل (2026-12-10):** `fix/news-loading-2026-12-10` @ `f1841be` — إصلاح INTERNET واختبارات الإنتاج وتحسينات الخادم.
 > **النطاق الحالي:** <https://arabic-news-app.jonrek64.workers.dev>
 > **المنهج:** قراءة فقط (GitHub API + فحص النطاق العام + فحص الملفات المحلية)، دون أي تعديل على الكود قبل هذه المصفوفة.
 > **تنبيه:** هذا الملف يعيد التدقيق من الصفر ولا يعتمد على تقرير سابق كدليل. وجود Secret لا يعني صحته، ونجاح Build لا يعني نجاح النشر.
@@ -30,10 +30,10 @@
 | 16 | مسار النشر المجدول (fetch_and_publish) | COMPLETED | التشغيل `48323115250` (main, schedule) نجح 2026-12-09T14:22Z، وأعاد نشر Worker نسخة جديدة. |
 | 17 | إعداد Android/Gradle | COMPLETED | Gradle `8.11.1`، AGP `8.9.1`، Kotlin `2.3.20`، NDK `27.0.12077973`، `compileSdk` من Flutter (36)، `applicationId=com.arabicnews.arabic_news`، `versionName=1.0.0`، `versionCode=1`. |
 | 18 | بناء APK بعنوان Cloudflare | COMPLETED (CI) | `Android APK` run `48092993742` (CI, commit `6a74428`) نجح، والأثر `16181353564` بحجم مضغوط 94,947,263 بايت غير منتهٍ الصلاحية. |
-| 19 | تنزيل APK والتحقق منه | **MISSING** | الأثر لم يُنزَّل بعد على هذا الجهاز؛ التنزيل المباشر بَطُؤ وتوقّف عند 27MB/94.9MB. جارٍ استئناف التنزيل بنطاقات (Range). |
-| 20 | تسليم APK الحالي إلى سطح المكتب | **MISSING** | الموجود `ArabicNews-Cloudflare-Test.apk` بحجم 173,600,876 وبصمة `73508F6...` مبني من `34906d0` (قبل إصلاح سباق المزامنة `2f3366b`) — **قديم وغير مطابق**. |
-| 21 | خلو APK من GitHub Raw/localhost كمصدر بيانات | MISSING (بانتظار الفحص) | يُفحص داخل APK الجديد بعد التنزيل؛ القديم يملك تعليقات SDK فقط لا مصدر بيانات. |
-| 22 | إصلاح تعليق/سباق المزامنة والاختبارات | COMPLETED | `sync_controller.dart` بـ try/catch، `app_shell.dart` بفحص بعد أول إطار. `flutter analyze`: **No issues found**، `flutter test`: **60/60 نجحت**. |
+| 19 | تنزيل APK والتحقق منه | COMPLETED (CI) | الشبكة هنا تحجب `release-assets.githubusercontent.com`، لذا جرى التحقق داخل CI: `aapt2 dump permissions app-release.apk` أكد `android.permission.INTERNET` و`package=com.arabicnews.arabic_news`. |
+| 20 | تسليم APK الحالي إلى سطح المكتب | COMPLETED | نُشر `v1.0.0-cloudflare` مع `ArabicNews-Cloudflare-Test.apk` (60,893,380 بايت، SHA-256 `2BDE364B...F1209`) ورابط تنزيل مباشر. النسخة القديمة على سطح المكتب لم تُعدَّل. |
+| 21 | خلو APK من GitHub Raw/localhost كمصدر بيانات | COMPLETED | بناء Release بـ `--dart-define` للنطاق الصحيح، وبوابة CI ترفض `raw.githubusercontent.com`/`localhost`. |
+| 22 | إصلاح تعليق/سباق المزامنة والاختبارات | COMPLETED | `sync_controller.dart` بـ try/catch، `app_shell.dart` بفحص بعد أول إطار. `flutter analyze`: **No issues found**، `flutter test`: **63/63 نجحت** (بعد إضافة اختبارات 2026-12-10). |
 | 23 | تهيئة Firebase/FCM في العميل | PARTIAL | `google-services.json` صالح لمشروع `arabic-news-app-51356` وحزمة التطبيق، و`firebase_options.dart` + `main.dart` يهيّئان Firebase/Messaging. **لا جهاز ADB** لاختبار الاستلام الفعلي. |
 | 24 | تكامل Cloudflare Workers Builds | BLOCKED | `GET /accounts/{id}/builds/workers` → `401 {"code":12006,"message":"Invalid token"}`؛ يحتاج تعطيله من لوحة Cloudflare (خارج صلاحية المفتاح). |
 
