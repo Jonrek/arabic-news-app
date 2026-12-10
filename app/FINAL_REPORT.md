@@ -540,3 +540,81 @@ PUBLIC_DATA_BASE_URL = https://arabic-news-app.jonrek64.workers.dev
 - ✅ حُذف Workflow التشخيص المؤقت `cloudflare-discover.yml`.
 - ⚠️ حدود متبقية: Cloudflare Build القديم لم يُعطَّل عبر API (نقص صلاحية)، واختبار FCM/التثبيت الفعلي مؤجل لغياب جهاز.
 - ⚠️ يلزم لاحقاً تدوير PAT المكشوف سابقاً يدوياً من إعدادات GitHub (بند قديم لم يُنفَّذ في هذه الجولة).
+
+---
+
+## 14) إصلاح عدم تحميل الأخبار على Android (2026-12-10)
+
+### 1) السبب الجذري المؤكد
+
+`app/android/app/src/main/AndroidManifest.xml` لم يكن يعلن
+`android.permission.INTERNET`. كانت الصلاحية موجودة فقط في
+`src/debug/AndroidManifest.xml` و`src/profile/AndroidManifest.xml`، لذلك كان
+التطبيق يعمل في تشغيل التطوير ويفشل في أي بناء Release: كل طلبات الشبكة إلى
+Worker كانت تُرفض قبل خروجها من الجهاز.
+
+الإصلاح: إضافة `<uses-permission android:name="android.permission.INTERNET" />`
+إلى الـ Manifest الرئيسي، مع خطوة تحقق في CI تمنع رجوع الخطأ
+(`grep -q 'android.permission.INTERNET'`).
+
+### 2) تحسينات طبقة البيانات (اكتُشفت أثناء تتبع مسار المزامنة)
+
+- `reactionsForArticleIds` كان ينفّذ استعلامين لكل مقال (N+1). صار استعلاماً
+  دفعياً واحداً لكل 400 مفتاح، مع احترام `is_reversed`.
+- `clearReactions` كان يحذف أحداث التقييم دون عكس `weight_delta`، فتتلوث أوزان
+  الاهتمامات بلا حدث يسمح بالتراجع. صار يعكس الأثر ثم يحذف داخل Transaction،
+  والاستدعاء المتكرر لا يعكس الأثر مرتين.
+
+### 3) إصلاحات الخادم (بموافقة صريحة على تعديل `backend/**`)
+
+- `classifier.local_classify`: كان يضع `editorial_style = "translated_arabic"`
+  لأي مقال `language=en` دون أي ترجمة فعلية. صار:
+  - النص العربي → `source_arabic` + `editorial_status=done`.
+  - غير العربي → `editorial_status=pending` بدون حقول تحريرية عربية.
+  - وفي `classify_articles` يُستبعد المقال غير المترجم من دورة النشر
+    (`skipped_untranslated`) بدل إسقاط الملف كله في التحقق.
+- `collector._merge_two`: عند الدمج بالعنوان من مصدرين مختلفين كان يُفقد مصدر
+  الخبر الثاني. صار يُسجَّل في `also_reported_by` (حتى 5 مصادر) دون تغيير عقد
+  الحقول الحالية.
+- `publisher.build_meta`: `run_status` كان `partial_success` حتى عندما يفشل كل
+  المصادر. صار `failed` إذا لم ينجح أي مصدر، و`partial_success` عند فشل جزئي،
+  و`success` عند نجاح الجميع.
+
+### 4) اختبارات أُضيفت
+
+- `app/test/production_payload_test.dart` + لقطة حقيقية من `latest.json`
+  المنشور (3 مقالات بتاريخ 2026-12-10): تحليل العقد، الترتيب الزمني، ودورة
+  Drift كاملة مع بقاء `is_bookmarked`/`is_read` بعد مزامنة لاحقة.
+- `app/test/reaction_dao_test.dart`: عكس أوزان التقييمات مرة واحدة فقط.
+- `backend/tests`: صدق التصنيف المحلي، استبعاد غير المترجم، حفظ مصادر الدمج،
+  وحالة `failed` في `meta`.
+
+### 5) نتائج التحقق
+
+| الفحص | النتيجة |
+|---|---|
+| `flutter analyze` | No issues found |
+| `flutter test` | 63/63 passed |
+| `python -m unittest discover -s backend/tests` | 103 tests OK |
+| الملفات الستة على Worker | HTTP 200 + JSON صالح |
+| `latest.json` | 200 مقالة، `generated_at=2026-12-10T05:12:38Z` |
+
+### 6) بناء APK والتوزيع
+
+تعذّر البناء محلياً لأن شبكة هذه البيئة تحجب `dl.google.com`
+(NDK/Maven) وتوفرها منخفض جداً، فتم البناء عبر GitHub Actions (بيئة نظيفة
++ NDK 27.0.12077973 + Flutter 3.44.4) على فرع
+`fix/news-loading-2026-12-10`. البناء **Release** لكنه **موقَّع بمفتاح debug**
+(إعداد المشروع الحالي)، وهو مناسب للاختبار فقط وليس للنشر على المتجر.
+
+- APK: `app-release.apk` → يُنشر باسم `ArabicNews-Cloudflare-Test.apk`.
+- رابط التنزيل المباشر: `https://github.com/Jonrek/arabic-news-app/releases/download/v1.0.0-cloudflare/ArabicNews-Cloudflare-Test.apk`
+- ملف التحقق: `ArabicNews-Cloudflare-Test.apk.sha256` في نفس الإصدار.
+
+### 7) حدود لم تُتجاوَز
+
+- ✅ لم يُلمس `main`، ولم يُستخدم Force Push.
+- ⚠️ لا جهاز Android متصل بهذه البيئة، لذلك **لم يُختبر التثبيت الفعلي ولا FCM**
+  على جهاز حقيقي؛ ما أُثبت هو البناء والتحليل والاختبارات ووجود الصلاحية داخل
+  APK الناتج (يتحقق منه CI ويُرفق SHA-256).
+- ⚠️ لا توجد مفاتيح توقيع إنتاجية، لذلك التوقيع debug.

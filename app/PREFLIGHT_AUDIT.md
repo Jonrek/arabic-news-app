@@ -1,89 +1,100 @@
 # تدقيق ما قبل التنفيذ — تطبيق «أخبار» على Cloudflare
 
-> **وقت اللقطة:** 2026-12-08 ~15:05 UTC
-> **المستودع:** <https://github.com/Jonrek/arabic-news-app> (عام)
-> **الفرع المحلي:** `ci/android-apk` @ `194b9f4` (متزامن مع `origin/ci/android-apk`)
-> **الفرع الافتراضي:** `main` @ `4e9ddf3`
+> **وقت اللقطة:** 2026-12-09 ~15:40 UTC
+> **المستودع:** <https://github.com/Jonrek/arabic-news-app> — **عام (PUBLIC)**
+> **الفرع الافتراضي:** `main` @ `1d81df8` (دمج PR #1)
+> **فرع العمل:** `ci/android-apk` @ `6a74428` (شجرة الملفات مطابقة تماماً لـ `origin/main`)
 > **النطاق الحالي:** <https://arabic-news-app.jonrek64.workers.dev>
-> **المنهج:** قراءة فقط أولاً (GitHub API + فحص النطاق العام + الملفات المحلية)، دون تعديل أي شيء قبل هذه المصفوفة.
+> **المنهج:** قراءة فقط (GitHub API + فحص النطاق العام + فحص الملفات المحلية)، دون أي تعديل على الكود قبل هذه المصفوفة.
+> **تنبيه:** هذا الملف يعيد التدقيق من الصفر ولا يعتمد على تقرير سابق كدليل. وجود Secret لا يعني صحته، ونجاح Build لا يعني نجاح النشر.
 
-## حالات التدقيق (15 بنداً)
+## مصفوفة التدقيق (24 بنداً)
 
 | # | البند | الحالة | الدليل المختصر |
 |---:|---|---|---|
-| 1 | المستودع والفرع وحالة PR #1 | COMPLETED | PR #1 مفتوح، `mergeable=MERGEABLE`، لكن `mergeStateStatus=UNSTABLE` بسبب فحص Cloudflare فقط. |
-| 2 | أسرار GitHub المطلوبة | COMPLETED | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `FCM_SERVICE_ACCOUNT_JSON`, `GEMINI_API_KEY` موجودة (لن تُطبع قيمها). |
-| 3 | متغيرات GitHub المطلوبة | COMPLETED | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_PROJECT=arabic-news-app`, `PUBLIC_DATA_BASE_URL=https://arabic-news-app.jonrek64.workers.dev`. |
-| 4 | وجود Worker عام يعمل | COMPLETED | `GET /` يعيد `200` و HTML لواجهة Flutter عبر `workers.dev`. |
-| 5 | أصول Flutter Web + SPA fallback على Worker | COMPLETED | `wrangler.jsonc` يشير إلى `./app/build/web` مع `not_found_handling: single-page-application`، والنشر الأخير ناجح (run `48087876271`). |
-| 6 | مسارات JSON الستة + CORS | COMPLETED | `latest/social/meta/app_config/ads_config/sources_public.json` كلها `200 application/json; charset=utf-8` و JSON صالح و `Access-Control-Allow-Origin: *`. |
-| 7 | حداثة بيانات الأخبار (النشر الدوري) | PARTIAL | Worker يخدم بيانات قديمة: `last_updated_utc=2026-11-29T10:31:42Z`، وكل تشغيلات `fetch_and_publish` المجدولة على `main` فاشلة (آخرها `47989247363`). |
-| 8 | إعداد Android/Gradle | COMPLETED | Gradle 8.11.1 / AGP 8.9.1 / Kotlin 2.3.20 / NDK 27.0.12077973، وبناء APK في CI ناجح. |
-| 9 | بناء APK بعنوان الإنتاج | COMPLETED | Run `47216473537` (من `34906d0`) بنى APK بـ `NEWS_API_BASE_URL=https://arabic-news-app.jonrek64.workers.dev`. |
-| 10 | التحقق من APK الناتج (حزمة/إصدار/حجم/بصمة/أسرار) | PARTIAL | الأثر `arabic-news-cloudflare-debug-apk` بحجم 94,939,319 بايت موجود، لكن لم يُنزَّل ويُفحص بعد. |
-| 11 | تهيئة Firebase/FCM في العميل | PARTIAL | `google-services.json` متتبع وصالح لحزمة `com.arabicnews.arabic_news`، ولا مفاتيح service account داخل التطبيق؛ لا يوجد جهاز لاختبار FCM فعلي. |
-| 12 | إصلاح تعليق المزامنة + اختبار انحدار | COMPLETED | `sync_controller.dart` يعالج المهلة، واختبار `http_timeout_test.dart` موجود ضمن 59 اختباراً ناجحاً. |
-| 13 | فحوص CI على الفرع | COMPLETED | `CI` run `48087887530` ناجح، `Deploy Cloudflare Worker` run `48087876271` ناجح، `Android APK` run `47216473537` ناجح. |
-| 14 | تعارض تكامل Cloudflare Workers Builds | BLOCKED | فحص GitHub `Workers Builds: arabic-news-app` يفشل دائماً؛ `GET /builds/workers` يعيد `401 {"code":12006,"message":"Invalid token"}`؛ يحتاج لوحة Cloudflare لتعطيل التكامل. |
-| 15 | تسليم APK إلى سطح المكتب | MISSING | لا يوجد `ArabicNews-Cloudflare-Test.apk` على سطح المكتب؛ الموجود `ArabicNews-Test.apk` قديم (173.6MB) مبني على GitHub Raw وغير صالح للإنتاج. |
+| 1 | المصادقة على GitHub | COMPLETED | `gh auth status`: الحساب `Jonrek`، الرموز `gist, read:org, repo, workflow`. |
+| 2 | المستودع والرؤية والفرع الافتراضي | COMPLETED | `arabic-news-app` **عام**، الافتراضي `main`. (كان خاصاً في تقرير سابق — تغيّر خارجياً.) |
+| 3 | حالة PR #1 والدمج | COMPLETED | PR #1 **MERGED** في `2026-12-08T15:25:14Z` إلى `main`؛ لا يوجد PR مفتوح. (مخالف لخطة «لا تدمج» — نُفّذ خارجياً.) |
+| 4 | أسرار GitHub (بالأسماء فقط) | COMPLETED | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `FCM_SERVICE_ACCOUNT_JSON`, `GEMINI_API_KEY`. |
+| 5 | متغيرات GitHub (بالأسماء فقط) | COMPLETED | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_PROJECT=arabic-news-app`, `PUBLIC_DATA_BASE_URL=https://arabic-news-app.jonrek64.workers.dev`. |
+| 6 | تسريب أسرار داخل المستودع العام | COMPLETED (سليم) | فحص `git grep` لأنماط PAT/مفاتيح/`private_key` داخل الملفات المتتبعة: لا نتائج. المتتبع فقط `.env.example`. |
+| 7 | الـ Workflows الفعلية | COMPLETED | `Android APK`, `CI`, `Deploy Cloudflare Worker`, `Fetch and Publish News`, `Send Notification`. إضافة إلى سجل قديم لـ `Cloudflare Discover` (ملفه محذوف من الشجرة). |
+| 8 | وجود Worker عام يعمل | COMPLETED | `GET /` → `200 text/html` (2,648 بايت) عبر `workers.dev`. |
+| 9 | إعداد Workers Static Assets | COMPLETED | `wrangler.jsonc`: `name=arabic-news-app`، `assets.directory=./app/build/web`، `not_found_handling=single-page-application`، `workers_dev=true`، بلا `main`. |
+| 10 | مسارات JSON الستة (HTTP) | COMPLETED | `latest/social/meta/app_config/ads_config/sources_public.json` كلها `200`. الأحجام: 847,006 / 403,723 / 396 / 499 / 227 / 9,479 بايت. |
+| 11 | نوع المحتوى (Content-Type) | COMPLETED | الستة: `application/json; charset=utf-8`. |
+| 12 | صلاحية JSON (Parse) | COMPLETED | فُكّت الستة محلياً عبر Python JSON: كلها `OK` والمفاتيح الجذرية صحيحة. |
+| 13 | CORS | COMPLETED | `Access-Control-Allow-Origin: *` + `x-content-type-options: nosniff` على `latest.json`. |
+| 14 | DNS/HTTPS | COMPLETED | `Server: cloudflare`، HTTPS صالح، `CF-Cache-Status: HIT`. |
+| 15 | حداثة بيانات الأخبار | COMPLETED | `meta.json`: `last_updated_utc=2026-12-09T14:25:08Z`، `total_articles=200`، `new=200`، `social=200`، `successful_sources=25`، `failed_sources=1`، `run_status=partial_success`. |
+| 16 | مسار النشر المجدول (fetch_and_publish) | COMPLETED | التشغيل `48323115250` (main, schedule) نجح 2026-12-09T14:22Z، وأعاد نشر Worker نسخة جديدة. |
+| 17 | إعداد Android/Gradle | COMPLETED | Gradle `8.11.1`، AGP `8.9.1`، Kotlin `2.3.20`، NDK `27.0.12077973`، `compileSdk` من Flutter (36)، `applicationId=com.arabicnews.arabic_news`، `versionName=1.0.0`، `versionCode=1`. |
+| 18 | بناء APK بعنوان Cloudflare | COMPLETED (CI) | `Android APK` run `48092993742` (CI, commit `6a74428`) نجح، والأثر `16181353564` بحجم مضغوط 94,947,263 بايت غير منتهٍ الصلاحية. |
+| 19 | تنزيل APK والتحقق منه | **MISSING** | الأثر لم يُنزَّل بعد على هذا الجهاز؛ التنزيل المباشر بَطُؤ وتوقّف عند 27MB/94.9MB. جارٍ استئناف التنزيل بنطاقات (Range). |
+| 20 | تسليم APK الحالي إلى سطح المكتب | **MISSING** | الموجود `ArabicNews-Cloudflare-Test.apk` بحجم 173,600,876 وبصمة `73508F6...` مبني من `34906d0` (قبل إصلاح سباق المزامنة `2f3366b`) — **قديم وغير مطابق**. |
+| 21 | خلو APK من GitHub Raw/localhost كمصدر بيانات | MISSING (بانتظار الفحص) | يُفحص داخل APK الجديد بعد التنزيل؛ القديم يملك تعليقات SDK فقط لا مصدر بيانات. |
+| 22 | إصلاح تعليق/سباق المزامنة والاختبارات | COMPLETED | `sync_controller.dart` بـ try/catch، `app_shell.dart` بفحص بعد أول إطار. `flutter analyze`: **No issues found**، `flutter test`: **60/60 نجحت**. |
+| 23 | تهيئة Firebase/FCM في العميل | PARTIAL | `google-services.json` صالح لمشروع `arabic-news-app-51356` وحزمة التطبيق، و`firebase_options.dart` + `main.dart` يهيّئان Firebase/Messaging. **لا جهاز ADB** لاختبار الاستلام الفعلي. |
+| 24 | تكامل Cloudflare Workers Builds | BLOCKED | `GET /accounts/{id}/builds/workers` → `401 {"code":12006,"message":"Invalid token"}`؛ يحتاج تعطيله من لوحة Cloudflare (خارج صلاحية المفتاح). |
 
 ## تفاصيل الأدلة
 
-### 1) GitHub
+### 1) GitHub والفرع
 
-- المستخدم المصادق: `Jonrek`.
-- `origin/main` = `4e9ddf3`، وفرع العمل `ci/android-apk` = `194b9f4`.
-- PR #1: «ci: add manual Android debug APK workflow»، `OPEN`، `MERGEABLE`، `UNSTABLE`.
-- فحوص PR #1 وقت اللقطة:
-  - `Flutter analyze & test` → SUCCESS
-  - `Backend tests & data validation` → SUCCESS
-  - `Build Flutter Web and deploy static assets` → SUCCESS
-  - `Workers Builds: arabic-news-app` → FAILURE (تكامل Cloudflare، خارج المسار المعتمد)
+- `origin/main` = `1d81df8` (Merge PR #1)، وقبله `6a74428` (docs: add preflight audit matrix)، و`2f3366b` (fix sync race).
+- `HEAD` المحلي = `6a74428`، و`git diff --stat HEAD origin/main` **فارغ**: شجرة الملفات مطابقة؛ الفرق فقط commit الدمج.
+- لا PR مفتوح. PR #1 حالته `MERGED`، و`mergeable=UNKNOWN` لأنه مغلق.
+- تعديلات غير متتبعة موجودة مسبقاً: `app/android/build/` و`app/qa_screens/*` — **لن تُودَع**.
 
-### 2) بيانات الاعتماد والمتغيرات
+### 2) بيانات الاعتماد
 
-- الأسرار: `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `FCM_SERVICE_ACCOUNT_JSON`، `GEMINI_API_KEY`.
-- المتغيرات: `CLOUDFLARE_ACCOUNT_ID=182e95d4ab4a664889679f123b12ef22`، `CLOUDFLARE_PAGES_PROJECT=arabic-news-app`، `PUBLIC_DATA_BASE_URL=https://arabic-news-app.jonrek64.workers.dev`.
-- ملاحظة: `CLOUDFLARE_ACCOUNT_ID` موجود سراً ومتغيراً؛ سير العمل يقرأ السر.
-- لا تُطبع أي قيمة سرية في هذا الملف أو في السجلات.
+- الأسرار (أسماء فقط): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `FCM_SERVICE_ACCOUNT_JSON`, `GEMINI_API_KEY`.
+- المتغيرات: `CLOUDFLARE_ACCOUNT_ID=182e95d4ab4a664889679f123b12ef22`, `CLOUDFLARE_PAGES_PROJECT=arabic-news-app`, `PUBLIC_DATA_BASE_URL=https://arabic-news-app.jonrek64.workers.dev`.
+- `CLOUDFLARE_PAGES_PROJECT` ما زال مستخدماً كبوابة شرطية فقط في `fetch_and_publish.yml`؛ لا يوجد مشروع Pages فعلي ولا يُنشر إليه.
+- لم تُطبع أي قيمة سرية هنا.
 
-### 3) Cloudflare Worker
+### 3) Cloudflare Worker (الإنتاج)
 
-- `GET /` → `200`، HTML يحتوي `flutter_bootstrap.js`.
-- `GET /latest.json` → `200`، `application/json; charset=utf-8`، `CF-Cache-Status: HIT`، `Access-Control-Allow-Origin: *`.
-- `meta.json` الحالي:
-  - `last_updated_utc`: `2026-11-29T10:31:42Z`
-  - `total_articles`: 200، `social_posts`: 51
-  - `successful_sources`: 15، `failed_sources`: 0
-  - `ai_provider_usage`: `{"gemini":200,"groq":0,"openrouter":0,"local_fallback":0}`
-- سبب التقادم: نسخة `main` من `fetch_and_publish.yml` ما زالت تنفّذ `wrangler pages deploy` على مشروع Pages غير موجود، فتفشل كل التشغيلات المجدولة. إصلاحها (التحويل إلى `wrangler deploy`) موجود على فرع `ci/android-apk` فقط.
+- `GET /` → `200`, `text/html`, 2,648 بايت.
+- الملفات الستة → `200 application/json; charset=utf-8`، وJSON صالح.
+- `latest.json` يضم `schema_version/generated_at/articles`؛ `meta.json` يعلن `2026-12-09T14:25:08Z` و200 مقالة.
+- `latest.json` الحالي 847,006 بايت (نما من 288,018 سابقاً بعد النشر المجدول اليوم) — دليل تحديث حقيقي لا ادّعاء.
+- `CF-Cache-Status: HIT` و`Server: cloudflare` يؤكدان المرور عبر Cloudflare.
 
-### 4) Android / APK
+### 4) بيانات الاعتماد مقابل الاستخدام الفعلي
 
-- أثر APK: `arabic-news-cloudflare-debug-apk` — 94,939,319 بايت — من run `47216473537` / commit `34906d0`.
-- الالتزام `34906d0` يضبط `NEWS_API_BASE_URL` على نطاق Worker عند البناء.
-- أثر قديم على سطح المكتب: `C:\Users\Test\Desktop\ArabicNews-Test.apk` — 173,600,628 بايت — مبني على GitHub Raw (غير صالح).
-- يوجد تعديل محلي غير مُودَع على `app/lib/shared/presentation/app_shell.dart` يضيف `fireImmediately: true` لضمان بدء المزامنة الأولى؛ لم يُبنَ به APK بعد.
+- `deploy-cloudflare.yml` يستخدم `secrets.CLOUDFLARE_API_TOKEN` و`secrets.CLOUDFLARE_ACCOUNT_ID` وينشر عبر `wrangler deploy --config wrangler.jsonc`.
+- `fetch_and_publish.yml` يبني Flutter Web ثم ينشر Worker (تحوّل من `pages deploy`)، ويشترط `PUBLIC_DATA_BASE_URL` غير محلي.
+- `android-apk.yml` يبني `--dart-define=NEWS_API_BASE_URL` من متغير/افتراضي Cloudflare، ويرفض `raw.githubusercontent.com`/`localhost`.
 
-### 5) Firebase / FCM
+### 5) Android / APK
 
-- `app/android/app/google-services.json` متتبع، الحزمة `com.arabicnews.arabic_news`، المشروع `arabic-news-app-51356`، بلا مفاتيح إدارية.
-- `AndroidManifest.xml` يضم `POST_NOTIFICATIONS` والقناة `news_default`.
-- لا جهاز Android متصل، لذا اختبار الاستلام الفعلي غير ممكن في هذه الجولة.
+- الأثر `arabic-news-cloudflare-debug-apk` (id `16181353564`، 94,947,263 بايت مضغوط، أُنشئ 2026-12-08T15:30:18Z، غير منتهٍ) من run `48092993742`.
+- سطح المكتب حالياً: `C:\Users\Test\Desktop\ArabicNews-Cloudflare-Test.apk` — 173,600,876 بايت، SHA-256 `73508F6AED6B46C0E00909AE0BBC6489BE7E653794E01C2268CD7C4E844038FE` — من `34906d0` قبل إصلاح المزامنة. **يجب استبداله.**
 
-## ما سيُنفَّذ (الفجوات فقط)
+### 6) Firebase / FCM
 
-1. التحقق من تعديل `app_shell.dart` (تنسيق/تحليل/اختبار) ثم إيداعه ودفعه.
-2. إعادة بناء APK من رأس الفرع الحالي عبر `Android APK` بعنوان Worker، ثم تنزيله والتحقق من الحزمة/الإصدار/الحجم/SHA-256/عدم وجود أسرار، وتسليمه إلى سطح المكتب.
-3. دمج PR #1 في `main` (بدون force) لتشغيل نسخة `fetch_and_publish` المُصلحة.
-4. تشغيل `Fetch and Publish News` يدوياً على `main` والتحقق من `meta.json` جديد (تاريخ حديث + عدّادات AI).
-5. إعادة فحص الجذر ومسارات JSON الستة وCORS بعد النشر.
-6. تشغيل `flutter analyze` / `flutter test` / اختبارات الخلفية وتوثيق النتائج.
-7. تحديث `PREFLIGHT_AUDIT.md` و`FINAL_REPORT.md`، ثم دفع توثيق نهائي دون تضمين مخرجات البناء أو صور QA.
+- `google-services.json`: مشروع `arabic-news-app-51356`، رقم `732415566372`، حزمة `com.arabicnews.arabic_news`، **بلا** `private_key`.
+- `firebase_options.dart`: قيم عميل Android فقط (`apiKey/appId/messagingSenderId/projectId`) — ليست أسراراً خادمية.
+- `main.dart`: `Firebase.initializeApp` + `FirebaseMessaging.onBackgroundMessage`.
+- مفتاح `FCM_SERVICE_ACCOUNT_JSON` يبقى سراً في GitHub فقط، ولا يوجد داخل التطبيق.
 
-## مخاطر وقيود معروفة
+## تحليل الفجوات (ما سيُنفَّذ فعلياً — النواقص فقط)
 
-- تكامل Cloudflare Workers Builds على GitHub لا يمكن تعطيله أو فحصه بالمفتاح الحالي (BLOCKED؛ يحتاج لوحة Cloudflare).
-- `fetch_and_publish` (كل 30 دقيقة) و`deploy-cloudflare` (عند الدفع) ينشران نفس Worker بمجموعتي تزامن مختلفتين؛ احتمال تسابق غير مثبت الضرر.
-- مفتاح Gemini في `.env` المحلي بصيغة غير معتادة ويحتاج تدويراً؛ لن يُستخدم محلياً في هذه الجولة، وسيُعتمد على سر CI.
-- GitHub Raw غير قابل للوصول من هذا الجهاز، ما يؤكد عدم صلاحية APK القديم.
+| الفجوة | الحالة | الإجراء المستقل الممكن |
+|---|---|---|
+| تنزيل أثر APK `16181353564` | MISSING | استئناف التنزيل بنطاقات Range + التحقق من الحجم الكامل. |
+| فحص APK (Package/version/SHA/raw/localhost) | MISSING | فك ZIP، قراءة `AndroidManifest.xml` الثنائي، حساب SHA-256، فحص السلاسل. |
+| استبدال APK على سطح المكتب | MISSING | نسخ النسخة المتحقَّقة فوق القديمة. |
+| تحديث `PREFLIGHT_AUDIT.md` و`FINAL_REPORT.md` | PARTIAL | إضافة نتائج هذه الجولة (بعد التنزيل). |
+| اختبار FCM فعلي | BLOCKED | يتطلب جهاز Android/ADB — غير متاح. |
+| تعطيل Workers Builds | BLOCKED | يتطلب لوحة Cloudflare/صلاحية إضافية. |
+| تدوير PAT/Gemini المكشوفين سابقاً | BLOCKED | إجراء يدوي من المستخدم في GitHub/Google. |
+
+## مخاطر وملاحظات
+
+- **المستودع أصبح عاماً:** الكود المصدري مكشوف للجميع. الفحص أثبت عدم وجود أسرار خادمية متتبعة (فقط مفاتيح Firebase للعميل وهي عامة بطبيعتها). يبقى `FCM_SERVICE_ACCOUNT_JSON` في Secrets فقط.
+- **PR #1 دُمج خارجياً:** خطة «تحديث PR مفتوح دون دمج» لم تعد قابلة للتنفيذ؛ سيُوثَّق ذلك، وأي دفع جديد سيكون إلى `ci/android-apk` دون Force.
+- `cloudflare-discover.yml` محذوف من الشجرة لكن سجل الـ workflow ما زال `active` في واجهة GitHub — غير ضار ولا يُشغّل شيئاً.
+- تنزيل الأثر من GitHub بطيء جداً على هذه الشبكة (~30KB/s)؛ الحل: استئناف متعدد المحاولات.
+- لا جهاز ADB متصل، لذا أي ادّعاء بنجاح FCM سيكون غير صحيح.
