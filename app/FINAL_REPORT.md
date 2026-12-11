@@ -540,3 +540,185 @@ PUBLIC_DATA_BASE_URL = https://arabic-news-app.jonrek64.workers.dev
 - ✅ حُذف Workflow التشخيص المؤقت `cloudflare-discover.yml`.
 - ⚠️ حدود متبقية: Cloudflare Build القديم لم يُعطَّل عبر API (نقص صلاحية)، واختبار FCM/التثبيت الفعلي مؤجل لغياب جهاز.
 - ⚠️ يلزم لاحقاً تدوير PAT المكشوف سابقاً يدوياً من إعدادات GitHub (بند قديم لم يُنفَّذ في هذه الجولة).
+
+---
+
+## 14) إصلاح عدم تحميل الأخبار على Android (2026-12-10)
+
+### 1) السبب الجذري المؤكد
+
+`app/android/app/src/main/AndroidManifest.xml` لم يكن يعلن
+`android.permission.INTERNET`. كانت الصلاحية موجودة فقط في
+`src/debug/AndroidManifest.xml` و`src/profile/AndroidManifest.xml`، لذلك كان
+التطبيق يعمل في تشغيل التطوير ويفشل في أي بناء Release: كل طلبات الشبكة إلى
+Worker كانت تُرفض قبل خروجها من الجهاز.
+
+الإصلاح: إضافة `<uses-permission android:name="android.permission.INTERNET" />`
+إلى الـ Manifest الرئيسي، مع خطوة تحقق في CI تمنع رجوع الخطأ
+(`grep -q 'android.permission.INTERNET'`).
+
+### 2) تحسينات طبقة البيانات (اكتُشفت أثناء تتبع مسار المزامنة)
+
+- `reactionsForArticleIds` كان ينفّذ استعلامين لكل مقال (N+1). صار استعلاماً
+  دفعياً واحداً لكل 400 مفتاح، مع احترام `is_reversed`.
+- `clearReactions` كان يحذف أحداث التقييم دون عكس `weight_delta`، فتتلوث أوزان
+  الاهتمامات بلا حدث يسمح بالتراجع. صار يعكس الأثر ثم يحذف داخل Transaction،
+  والاستدعاء المتكرر لا يعكس الأثر مرتين.
+
+### 3) إصلاحات الخادم (بموافقة صريحة على تعديل `backend/**`)
+
+- `classifier.local_classify`: كان يضع `editorial_style = "translated_arabic"`
+  لأي مقال `language=en` دون أي ترجمة فعلية. صار:
+  - النص العربي → `source_arabic` + `editorial_status=done`.
+  - غير العربي → `editorial_status=pending` بدون حقول تحريرية عربية.
+  - وفي `classify_articles` يُستبعد المقال غير المترجم من دورة النشر
+    (`skipped_untranslated`) بدل إسقاط الملف كله في التحقق.
+- `collector._merge_two`: عند الدمج بالعنوان من مصدرين مختلفين كان يُفقد مصدر
+  الخبر الثاني. صار يُسجَّل في `also_reported_by` (حتى 5 مصادر) دون تغيير عقد
+  الحقول الحالية.
+- `publisher.build_meta`: `run_status` كان `partial_success` حتى عندما يفشل كل
+  المصادر. صار `failed` إذا لم ينجح أي مصدر، و`partial_success` عند فشل جزئي،
+  و`success` عند نجاح الجميع.
+
+### 4) اختبارات أُضيفت
+
+- `app/test/production_payload_test.dart` + لقطة حقيقية من `latest.json`
+  المنشور (3 مقالات بتاريخ 2026-12-10): تحليل العقد، الترتيب الزمني، ودورة
+  Drift كاملة مع بقاء `is_bookmarked`/`is_read` بعد مزامنة لاحقة.
+- `app/test/reaction_dao_test.dart`: عكس أوزان التقييمات مرة واحدة فقط.
+- `backend/tests`: صدق التصنيف المحلي، استبعاد غير المترجم، حفظ مصادر الدمج،
+  وحالة `failed` في `meta`.
+
+### 5) نتائج التحقق
+
+| الفحص | النتيجة |
+|---|---|
+| `flutter analyze` | No issues found |
+| `flutter test` | 63/63 passed |
+| `python -m unittest discover -s backend/tests` | 103 tests OK |
+| الملفات الستة على Worker | HTTP 200 + JSON صالح |
+| `latest.json` | 200 مقالة، `generated_at=2026-12-10T05:12:38Z` |
+
+### 6) بناء APK والتوزيع
+
+تعذّر البناء محلياً لأن شبكة هذه البيئة تحجب `dl.google.com`
+(NDK/Maven) وتوفرها منخفض جداً، فتم البناء عبر GitHub Actions (بيئة نظيفة
++ NDK 27.0.12077973 + Flutter 3.44.4) على فرع
+`fix/news-loading-2026-12-10`. البناء **Release** لكنه **موقَّع بمفتاح debug**
+(إعداد المشروع الحالي)، وهو مناسب للاختبار فقط وليس للنشر على المتجر.
+
+- APK: `app-release.apk` → يُنشر باسم `ArabicNews-Cloudflare-Test.apk`.
+- الحجم: `60,893,380` بايت (~58.1 MB) — بناء Release/AOT (أصغر بكثير من بناء Debug السابق).
+- SHA-256 للـ APK: `2BDE364B51F78B08E3C9D17A17A3CE7F58199152F64D950037B7C0DC144F1209`
+- رابط التنزيل المباشر: `https://github.com/Jonrek/arabic-news-app/releases/download/v1.0.0-cloudflare/ArabicNews-Cloudflare-Test.apk`
+- ملف التحقق: `ArabicNews-Cloudflare-Test.apk.sha256` في نفس الإصدار.
+- بوابة CI تتحقق الآن من **داخل APK الناتج** عبر `aapt2 dump permissions` وتفشل البناء إن غابت `android.permission.INTERNET` أو اختلّ اسم الحزمة.
+
+### 7) حدود لم تُتجاوَز
+
+- ✅ لم يُلمس `main`، ولم يُستخدم Force Push.
+- ⚠️ لا جهاز Android متصل بهذه البيئة، لذلك **لم يُختبر التثبيت الفعلي ولا FCM**
+  على جهاز حقيقي؛ ما أُثبت هو البناء والتحليل والاختبارات ووجود الصلاحية داخل
+  APK الناتج (يتحقق منه CI ويُرفق SHA-256).
+- ⚠️ لا توجد مفاتيح توقيع إنتاجية، لذلك التوقيع debug.
+
+---
+
+## 15) إصلاح جذر المزامنة + مراقبة الاتصال والتشخيص (2026-12-11)
+
+الفرع: `fix/android-sync-diagnostics-2026-12-11` (من `91f0c99`).
+
+### 1) السبب الجذري المؤكد سابقاً وما أُضيف الآن
+
+السبب الجذري لعدم ظهور الأخبار على Android كان غياب
+`android.permission.INTERNET` من الـ Manifest الرئيسي (كانت في debug/profile
+فقط)، وقد أُصلح في الفرع السابق وبوابة CI تتحقق منه داخل APK. هذا القسم يعالج
+الطبقة التالية: **لماذا كان التشخيص صعباً؟** لأن المزامنة كانت تُبلّغ «فشل
+شبكة» عاماً حتى عند فشل JSON أو النموذج أو قاعدة البيانات، ولأن ملفاً واحداً
+فاشلاً كان يؤثر على تقييم الدورة كاملة.
+
+### 2) المزامنة المرحلية الجديدة
+
+- مراحل صريحة: فحص الإعداد → جلب كل ملف على حدة → HTTP → JSON →
+  `schema_version` → النماذج → استبعاد غير الصالح → Drift → منشورات → مصادر →
+  إعدادات/meta → تنظيف → حفظ وقت النجاح → إعادة قراءة DB.
+- **كل ملف من الستة يُعالج مستقلاً**: فشل `social.json` لا يمنع حفظ
+  `latest.json`، ويظهر في `endpointErrors` باسمه فقط.
+- لا رسالة «خطأ اتصال» عند فشل JSON/Schema/Model/DB؛ تُصنّف الرسالة حسب
+  `SyncFailure.category` (Network, DNS, Timeout, HTTP, JSON, Schema, Model,
+  Database, Transaction, Storage, Unexpected).
+- إعادة قراءة عدد الصفوف من DB بعد الحفظ (`read_back`) لإثبات أن الكتابة نجحت
+  فعلاً، لا مجرد عدم رمي استثناء.
+- فشل كل شبكة/جلب يُسجَّل الآن في `endpointErrors` (كان خللاً يعيد `success`
+  عند فشل الجلب الكامل).
+
+### 3) حالة الاتصال والخادم
+
+- `ServerHealthService` يفحص `meta.json` فعلياً: HTTP status، زمن الاستجابة،
+  JSON، `schema_version`، الحقول الإلزامية، `run_status`، وعدد المصادر الفاشلة.
+- حالات معروضة: جارٍ الفحص، متصل، اتصال جزئي، غير متصل، خطأ خادم، خطأ معالجة
+  بيانات، خطأ تخزين محلي، غير مضبوط.
+- «متصل» لا يعني وجود Wi-Fi فقط: يلزم استجابة صالحة من الخادم. التشغيل الجزئي
+  (`run_status != success` أو `failed_sources > 0`) يُعرض «اتصال جزئي».
+- فحص عند البدء وعند الاستئناف (lifecycle) ودوري محدود مع تباعد أسّي
+  (10 دقائق → ساعة)، منع تزامن، مهلة 20 ثانية، وإلغاء عند التخلص.
+- الفاصل قابل للضبط داخلياً عبر `serverCheckIntervalProvider` و
+  `serverCheckMaxBackoffProvider` (ليس في واجهة المستخدم).
+- مؤشر مختصر في شريط التطبيق يظهر فقط عند وجود تنبيه (جزئي/غير متصل/خطأ/تخزين)
+  بلا تفاصيل تقنية، ويُخفي نفسه في الحالة الطبيعية.
+- الأخبار المحلية تبقى معروضة عند انقطاع الخادم (Local-First كما هو).
+
+### 4) التسجيل الداخلي وصفحة التشخيص
+
+- `DiagnosticsLogger` يكتب JSONL داخل مساحة التطبيق الخاصة
+  (`getApplicationSupportDirectory/diagnostics`)، بتدوير 256KB و3 ملفات كحد
+  أقصى، وكتابة متسلسلة آمنة (`_tail`) لمنع تداخل السطور.
+- تنقيح تلقائي للأسرار: `Authorization`/`Bearer`/`api_key`/`password`/`token`،
+  وQuery strings في الروابط، و`endpoint` نفسها، مع سقف لطول القيم.
+- فشل الكتابة لا يُسقط المزامنة ولا يُرمى للمستخدم (يُبتلع بهدوء).
+- صفحة `/settings/diagnostics`: «فحص الاتصال الآن» (شامل + كتابة/قراءة DB آمنة)
+  و«تصدير سجل الأخطاء» عبر مربع مشاركة النظام بعد تأكيد صريح فقط.
+- لا صلاحيات جديدة، ولا إرسال تلقائي لأي سجل.
+
+### 5) الاختبارات
+
+- اختبارات جديدة:
+  - `test/diagnostics_test.dart`: التنقيح، تدوير الملفات، تزامن الكتابة، خريطة
+    أنواع الأخطاء، ونجاة الاستدعاء عند فشل الـ sink.
+  - `test/server_health_test.dart`: meta سليم/إصدار غير مدعوم/حقول ناقصة/غير
+    متصل/مهلة/HTTP/JSON تالف، وخرائط حالة الاتصال (online/partial/dataError/
+    storageError).
+  - `test/sync_per_file_test.dart`: فشل ملف واحد لا يمنع البقية، JSON تالف ≠
+    شبكة، schema غير مدعوم ≠ «غير متصل»، عنصر ناقص الحقول لا يرمي، دورة كاملة
+    بعينة إنتاجية، و200 مقالة تبقى بعد إغلاق وإعادة فتح قاعدة البيانات.
+- النتيجة: `flutter analyze` → **No issues found**، و`flutter test` →
+  **89 اختباراً ناجحاً**، واختبارات Backend → **103 OK** (بدون تعديل backend).
+
+### 6) APK
+
+- يُبنى عبر GitHub Actions (لا بناء محلي موثوق في هذه البيئة). التفاصيل
+  والحجم وSHA-256 تُسجَّل بعد اكتمال التشغيل.
+- **تعديل `.github` بموافقة صريحة**: كان الـ workflow يرفع إلى
+  `v1.0.0-cloudflare` مع `--clobber`، ما كان سيستبدل APK الاختبار السابق
+  (60.9MB). بناءً على طلب المستخدم بالحفاظ على النسخ السابقة، غُيّر
+  `RELEASE_TAG` إلى `v1.1.0-sync-diagnostics` فقط، ولم يُمس أي شيء آخر في
+  الـ workflow. الـ APK القديم ورابطه يبقيان كما هما.
+- Actions run: `48871036429` على commit `26905fe` → **success** (Analyze + Test
+  + Build + APK manifest verification + Release نشر).
+- APK: `61,401,896` بايت (~58.6 MiB؛ سجل البناء يقول 61.4MB).
+- SHA-256: `EFD47489CFED7603F06D571EB1337781921C80549D517D71A4214469CD0FDF09`
+  (يطابق digest في GitHub Release API).
+- رابط مباشر: `https://github.com/Jonrek/arabic-news-app/releases/download/v1.1.0-sync-diagnostics/ArabicNews-Cloudflare-Test.apk`
+- داخل APK (تحقق CI عبر `aapt2`): `uses-permission: android.permission.INTERNET`،
+  الحزمة `com.arabicnews.arabic_news`، `versionName='1.0.0'`،
+  `versionCode='1'`، `compileSdkVersion='36'`.
+- التوقيع: **debug** (سطر `signingConfig = signingConfigs.getByName("debug")`
+  في `android/app/build.gradle.kts`) — للاختبار فقط.
+- عنوان البيانات: `https://arabic-news-app.jonrek64.workers.dev` (نفس عنوان
+  Cloudflare، لم يتغيّر)، وقد جلب CI الملفات الستة منه ونجح في تحليل JSON.
+- الإصدار السابق `v1.0.0-cloudflare` لم يُمس: نفس الحجم
+  (`60,893,380`) ونفس SHA-256 (`2BDE36...F1209`).
+- تعذّر تنزيل APK محلياً للفحص المستقل لأن شبكة هذه البيئة تحجب
+  `release-assets.githubusercontent.com`؛ الفحص الموثّق أعلاه جرى داخل CI على
+  الملف الناتج قبل رفعه.
+

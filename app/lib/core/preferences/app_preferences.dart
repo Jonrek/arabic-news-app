@@ -20,6 +20,8 @@ class AppPreferences {
   static const String _personalizationEnabled = 'personalization_enabled';
   static const String _lastSync = 'last_sync_utc';
   static const String _lastGenerated = 'last_generated_utc';
+  static const String _lastServerCheck = 'last_server_check_utc';
+  static const String _lastServerSuccess = 'last_server_success_utc';
   static const String _recentSearches = 'recent_searches';
   static const String _etagPrefix = 'etag_';
   static const String _locationEnabled = 'location_enabled';
@@ -87,6 +89,24 @@ class AppPreferences {
 
   Future<void> setLastGenerated(DateTime value) =>
       _store.setString(_lastGenerated, value.toUtc().toIso8601String());
+
+  Future<DateTime?> getLastServerCheck() async {
+    final raw = await _store.getString(_lastServerCheck);
+    if (raw == null) return null;
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
+  Future<void> setLastServerCheck(DateTime value) =>
+      _store.setString(_lastServerCheck, value.toUtc().toIso8601String());
+
+  Future<DateTime?> getLastServerSuccess() async {
+    final raw = await _store.getString(_lastServerSuccess);
+    if (raw == null) return null;
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
+  Future<void> setLastServerSuccess(DateTime value) =>
+      _store.setString(_lastServerSuccess, value.toUtc().toIso8601String());
 
   /// آخر نسخة صالحة من أحد ملفات الإعدادات الثلاثة.
   Future<Map<String, dynamic>?> getCachedConfig(String key) async {

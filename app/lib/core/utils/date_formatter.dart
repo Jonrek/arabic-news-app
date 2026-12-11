@@ -62,6 +62,15 @@ String formatUtcIso(DateTime value) {
   return value.toUtc().toIso8601String().replaceFirst(RegExp(r'\.\d+Z$'), 'Z');
 }
 
+/// «2026/12/11 14:05» بالتوقيت المحلي (لحالة المزامنة والتشخيص).
+String formatSyncTime(DateTime value) {
+  final local = value.toLocal();
+  return '${local.year}/${local.month.toString().padLeft(2, '0')}/'
+      '${local.day.toString().padLeft(2, '0')} '
+      '${local.hour.toString().padLeft(2, '0')}:'
+      '${local.minute.toString().padLeft(2, '0')}';
+}
+
 String _plural(int count, String singular, String dual, String plural) {
   if (count == 1) return singular;
   if (count == 2) return dual;

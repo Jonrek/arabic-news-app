@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:arabic_news/core/database/app_database.dart' as database;
 import 'package:drift/drift.dart';
 
@@ -189,12 +191,34 @@ class InterestsDao {
         .go();
   }
 
+  /// يقرأ تقييمات مجموعة مقالات استعلاماتٍ دفعية بدل استعلامين لكل مقال.
   Future<Map<String, String>> reactionsForArticleIds(List<String> articleIds) async {
     if (articleIds.isEmpty) return const <String, String>{};
+    final keys = <String>[
+      for (final id in articleIds) 'reaction_like:$id',
+      for (final id in articleIds) 'reaction_dislike:$id',
+    ];
     final out = <String, String>{};
-    for (final id in articleIds) {
-      if (await eventExists('reaction_like:$id')) { out[id] = 'like'; continue; }
-      if (await eventExists('reaction_dislike:$id')) out[id] = 'dislike';
+    // تقسيم إلى دفعات لتجنب تجاوز حد متغيرات SQLite عند القوائم الكبيرة.
+    const chunkSize = 400;
+    for (var start = 0; start < keys.length; start += chunkSize) {
+      final slice = keys.sublist(start, math.min(start + chunkSize, keys.length));
+      final rows = await (_db.select(_db.userFeedbackEvents)
+            ..where(
+              (table) =>
+                  table.eventKey.isIn(slice) & table.isReversed.equals(false),
+            ))
+          .get();
+      for (final row in rows) {
+        final key = row.eventKey;
+        if (key.startsWith('reaction_like:')) {
+          final id = key.substring('reaction_like:'.length);
+          if (!id.contains(':')) out.putIfAbsent(id, () => 'like');
+        } else if (key.startsWith('reaction_dislike:')) {
+          final id = key.substring('reaction_dislike:'.length);
+          if (!id.contains(':')) out.putIfAbsent(id, () => 'dislike');
+        }
+      }
     }
     return out;
   }
@@ -215,13 +239,39 @@ class InterestsDao {
     return null;
   }
 
+  /// يحذف تقييمات المقالات مع عكس تأثيرها على الأوزان قبل الحذف.
+  ///
+  /// الحذف المباشر كان يترك أوزان الاهتمامات القديمة (أثر جانبي بلا حدث يسمح
+  /// بعكسه لاحقاً). نعكس هنا كل حدث غير معكوس ثم نحذف سجلات التقييم كلها.
   Future<void> clearReactions() async {
-    await _db.customStatement("DELETE FROM user_feedback_events WHERE event_key LIKE 'reaction_like:%' OR event_key LIKE 'reaction_dislike:%'");
+    await _db.transaction(() async {
+      final rows = await (_db.select(_db.userFeedbackEvents)
+            ..where(
+              (table) =>
+                  table.eventKey.like('reaction_like:%') |
+                  table.eventKey.like('reaction_dislike:%'),
+            ))
+          .get();
+      for (final row in rows) {
+        if (row.isReversed) continue;
+        final term = row.term;
+        final termType = row.termType;
+        if (term != null && termType != null) {
+          await _addWeight(term, termType, -row.weightDelta);
+        }
+      }
+      await (_db.delete(_db.userFeedbackEvents)
+            ..where(
+              (table) =>
+                  table.eventKey.like('reaction_like:%') |
+                  table.eventKey.like('reaction_dislike:%'),
+            ))
+          .go();
+    });
   }
 
   Future<void> clearAllReactionsAndSignals() async {
     await clearReactions();
-    await _db.customStatement("DELETE FROM user_feedback_events WHERE event_key LIKE 'reaction_like:%' OR event_key LIKE 'reaction_dislike:%'");
   }
 
 

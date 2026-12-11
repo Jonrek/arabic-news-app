@@ -9,12 +9,18 @@ on:
         default: 'https://arabic-news-app.jonrek64.workers.dev'
         type: string
   push:
-    branches: [ci/android-apk]
+    branches: [ci/android-apk, fix/news-loading-2026-12-10]
     paths:
       - '.github/workflows/android-apk.yml'
+      - 'app/lib/**'
+      - 'app/android/**'
+      - 'app/test/**'
+      - 'app/pubspec.yaml'
+      - 'app/pubspec.lock'
+      - 'backend/**'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -22,7 +28,7 @@ concurrency:
 
 jobs:
   apk:
-    name: Build debug APK
+    name: Build release APK (debug-signed)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -30,6 +36,8 @@ jobs:
         working-directory: app
     env:
       API_BASE_URL: ${{ inputs.api_base_url || 'https://arabic-news-app.jonrek64.workers.dev' }}
+      RELEASE_TAG: v1.1.0-sync-diagnostics
+      ASSET_NAME: ArabicNews-Cloudflare-Test.apk
 
     steps:
       - name: Checkout
@@ -51,7 +59,7 @@ jobs:
       - name: Install Android NDK 27.0.12077973
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "build-tools;36.0.0"
 
       - name: Verify Android/Firebase configuration
         run: |
@@ -71,7 +79,8 @@ jobs:
           grep -q 'gradle-8.11.1-all.zip' android/gradle/wrapper/gradle-wrapper.properties
           grep -q 'com.android.application") version "8.9.1"' android/settings.gradle.kts
           grep -q 'ndkVersion = "27.0.12077973"' android/app/build.gradle.kts
-          echo "Android config OK"
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+          echo "Android config OK (INTERNET permission present)"
 
       - name: Verify API base URL (6 JSON files)
         run: |
@@ -98,15 +107,59 @@ jobs:
       - name: Test
         run: flutter test
 
-      - name: Build debug APK
+      - name: Build release APK
         run: |
-          flutter build apk --debug \
+          flutter build apk --release \
             --dart-define=NEWS_API_BASE_URL="$API_BASE_URL"
 
-      - name: Upload debug APK artifact
+      - name: Verify built APK manifest
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAPT="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          echo "Using $AAPT"
+          "$AAPT" dump permissions "$APK" | tee /tmp/apk-permissions.txt
+          grep -q "android.permission.INTERNET" /tmp/apk-permissions.txt
+          "$AAPT" dump badging "$APK" | grep -E "package: name='com\.arabicnews\.arabic_news'"
+          echo "APK manifest verified: package + INTERNET permission"
+
+      - name: Prepare release asset
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/$ASSET_NAME"
+          cd dist
+          sha256sum "$ASSET_NAME" > "$ASSET_NAME.sha256"
+          ls -l
+
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: arabic-news-cloudflare-debug-apk
-          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          name: arabic-news-cloudflare-release-apk
+          path: |
+            app/dist/ArabicNews-Cloudflare-Test.apk
+            app/dist/ArabicNews-Cloudflare-Test.apk.sha256
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish direct-download GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES="Test build of the Arabic News app (debug-signed).
+
+          - Built from commit $GITHUB_SHA on branch $GITHUB_REF_NAME.
+          - Data source: $API_BASE_URL
+          - Installs with a debug signing key; not a Play Store build.
+          - The release manifest now includes android.permission.INTERNET."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "dist/$ASSET_NAME" "dist/$ASSET_NAME.sha256" --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              "dist/$ASSET_NAME" "dist/$ASSET_NAME.sha256" \
+              --target "$GITHUB_SHA" \
+              --title "Arabic News — Cloudflare test build" \
+              --notes "$NOTES" \
+              --prerelease
+          fi

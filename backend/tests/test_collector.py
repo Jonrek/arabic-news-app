@@ -288,6 +288,17 @@ class TestIsolationAndDedup(unittest.TestCase):
         merged, _ = merge_items([], [first, second], 200, 60, now)
         self.assertEqual(len(merged), 1)
 
+    def test_title_merge_keeps_other_sources(self):
+        now = datetime(2026, 11, 29, 12, tzinfo=timezone.utc)
+        first = make_item("خبر واحد", "https://example.com/a", source_id="src")
+        second = make_item("خبر واحد", "https://example.com/b", source_id="other")
+        merged, _ = merge_items([], [first, second], 200, 60, now)
+        self.assertEqual(len(merged), 1)
+        also = merged[0]["also_reported_by"]
+        self.assertEqual(len(also), 1)
+        self.assertEqual(also[0]["source_id"], "other")
+        self.assertEqual(also[0]["url"], "https://example.com/b")
+
     def test_duplicate_urls_are_merged(self):
         now = datetime(2026, 11, 29, 12, tzinfo=timezone.utc)
         first = make_item("عنوان أول", "https://example.com/x?utm_source=a")
