@@ -36,7 +36,7 @@ jobs:
         working-directory: app
     env:
       API_BASE_URL: ${{ inputs.api_base_url || 'https://arabic-news-app.jonrek64.workers.dev' }}
-      RELEASE_TAG: v1.0.0-cloudflare
+      RELEASE_TAG: v1.1.0-sync-diagnostics
       ASSET_NAME: ArabicNews-Cloudflare-Test.apk
 
     steps:
