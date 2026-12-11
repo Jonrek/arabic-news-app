@@ -4,6 +4,7 @@ import 'package:arabic_news/features/news_feed/presentation/article_detail_scree
 import 'package:arabic_news/features/news_feed/presentation/news_feed_screen.dart';
 import 'package:arabic_news/features/notifications/presentation/notifications_screen.dart';
 import 'package:arabic_news/features/search/presentation/search_screen.dart';
+import 'package:arabic_news/features/settings/presentation/diagnostics_screen.dart';
 import 'package:arabic_news/features/settings/presentation/settings_screen.dart';
 import 'package:arabic_news/features/settings/presentation/sources_screen.dart';
 import 'package:arabic_news/features/social/presentation/social_screen.dart';
@@ -89,6 +90,11 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
             path: 'sources',
             name: 'sources',
             builder: (context, state) => const SourcesScreen(),
+          ),
+          GoRoute(
+            path: 'diagnostics',
+            name: 'diagnostics',
+            builder: (context, state) => const DiagnosticsScreen(),
           ),
         ],
       ),

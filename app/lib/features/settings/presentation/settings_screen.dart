@@ -1,13 +1,15 @@
 import 'package:arabic_news/core/notifications/fcm_service.dart';
 import 'package:arabic_news/core/providers/settings_providers.dart';
 import 'package:arabic_news/core/theme/app_colors.dart';
+import 'package:arabic_news/core/utils/date_formatter.dart';
 import 'package:arabic_news/features/config/application/config_providers.dart';
 import 'package:arabic_news/features/location/application/location_controller.dart';
 import 'package:arabic_news/features/market/domain/market_rates.dart';
 import 'package:arabic_news/features/sync/application/sync_controller.dart';
 import 'package:arabic_news/shared/presentation/responsive.dart';
 import 'package:arabic_news/shared/providers/database_providers.dart';
-import 'package:firebase_messaging/firebase_messaging.dart' show AuthorizationStatus;
+import 'package:firebase_messaging/firebase_messaging.dart'
+    show AuthorizationStatus;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +28,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sync = ref.watch(syncProvider).value;
     final config = ref.watch(appConfigProvider).value;
     final location = ref.watch(locationProvider).value;
-    final notifications = ref.watch(notificationSettingsProvider).value ??
+    final notifications =
+        ref.watch(notificationSettingsProvider).value ??
         NotificationSettings.defaults;
     final categories = config?.categories ?? const <String>[];
 
@@ -36,7 +39,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/news'),
         ),
-        title: const Text('\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a'),
+        title: const Text(
+          '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a',
+        ),
       ),
       body: ListView(
         padding: EdgeInsets.symmetric(
@@ -60,26 +65,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             icon: Icons.article_outlined,
             children: <Widget>[
               SwitchListTile(
-                title: const Text('\u062a\u0648\u0641\u064a\u0631 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a'),
+                title: const Text(
+                  '\u062a\u0648\u0641\u064a\u0631 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a',
+                ),
                 subtitle: const Text(
-                    '\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u0635\u0648\u0631 \u0648\u062a\u0642\u0644\u064a\u0644 \u062c\u0648\u062f\u0629 \u0645\u0627 \u064a\u064f\u062d\u0645\u064e\u0651\u0644'),
+                  '\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u0635\u0648\u0631 \u0648\u062a\u0642\u0644\u064a\u0644 \u062c\u0648\u062f\u0629 \u0645\u0627 \u064a\u064f\u062d\u0645\u064e\u0651\u0644',
+                ),
                 value: settings?.dataSaving ?? false,
                 onChanged: (value) =>
                     ref.read(settingsProvider.notifier).setDataSaving(value),
               ),
               SwitchListTile(
-                title: const Text('\u0642\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0648\u0631\u0627\u062a \u0627\u0644\u0639\u0627\u0645\u0629'),
-                subtitle:
-                    const Text('\u0625\u0638\u0647\u0627\u0631 \u062a\u0628\u0648\u064a\u0628 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639\u064a\u0629'),
+                title: const Text(
+                  '\u0642\u0633\u0645 \u0627\u0644\u0645\u0646\u0634\u0648\u0631\u0627\u062a \u0627\u0644\u0639\u0627\u0645\u0629',
+                ),
+                subtitle: const Text(
+                  '\u0625\u0638\u0647\u0627\u0631 \u062a\u0628\u0648\u064a\u0628 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639\u064a\u0629',
+                ),
                 value: settings?.socialEnabled ?? true,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setSocialEnabled(value),
+                onChanged: (value) =>
+                    ref.read(settingsProvider.notifier).setSocialEnabled(value),
               ),
               SwitchListTile(
-                title: const Text('\u0627\u0644\u062a\u062e\u0635\u064a\u0635 \u0627\u0644\u0645\u062d\u0644\u064a'),
+                title: const Text(
+                  '\u0627\u0644\u062a\u062e\u0635\u064a\u0635 \u0627\u0644\u0645\u062d\u0644\u064a',
+                ),
                 subtitle: const Text(
-                    '\u0625\u0639\u0627\u062f\u0629 \u062a\u0631\u062a\u064a\u0628 \u0627\u0644\u0623\u062e\u0628\u0627\u0631 \u062d\u0633\u0628 \u0627\u0647\u062a\u0645\u0627\u0645\u0627\u062a\u0643 \u0645\u062d\u0644\u064a\u0627\u064b'),
+                  '\u0625\u0639\u0627\u062f\u0629 \u062a\u0631\u062a\u064a\u0628 \u0627\u0644\u0623\u062e\u0628\u0627\u0631 \u062d\u0633\u0628 \u0627\u0647\u062a\u0645\u0627\u0645\u0627\u062a\u0643 \u0645\u062d\u0644\u064a\u0627\u064b',
+                ),
                 value: settings?.personalizationEnabled ?? true,
                 onChanged: (value) => ref
                     .read(settingsProvider.notifier)
@@ -88,20 +101,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.thumb_up_alt_outlined),
                 title: const Text('مسح الإعجابات وعدم الإعجاب'),
-                subtitle: const Text('يحذف تقييمات الأخبار المحلية ويعيد ضبط تأثيرها'),
+                subtitle: const Text(
+                  'يحذف تقييمات الأخبار المحلية ويعيد ضبط تأثيرها',
+                ),
                 onTap: () async {
-                  await ref.read(interestsDaoProvider).clearAllReactionsAndSignals();
+                  await ref
+                      .read(interestsDaoProvider)
+                      .clearAllReactionsAndSignals();
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('تم مسح تقييمات الأخبار المحلية.')),
+                    const SnackBar(
+                      content: Text('تم مسح تقييمات الأخبار المحلية.'),
+                    ),
                   );
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.category_outlined),
-                title: const Text('\u0625\u062f\u0627\u0631\u0629 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 \u0648\u0627\u0644\u0627\u0647\u062a\u0645\u0627\u0645\u0627\u062a'),
+                title: const Text(
+                  '\u0625\u062f\u0627\u0631\u0629 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 \u0648\u0627\u0644\u0627\u0647\u062a\u0645\u0627\u0645\u0627\u062a',
+                ),
                 subtitle: const Text(
-                    '\u0643\u0644\u0645\u0627\u062a \u0627\u0644\u0623\u0648\u0644\u0648\u064a\u0629\u060c \u0627\u0644\u0645\u0635\u0627\u062f\u0631\u060c \u0648\u0627\u0644\u0645\u0648\u0627\u0636\u064a\u0639 \u0627\u0644\u0645\u0633\u062a\u0628\u0639\u062f\u0629'),
+                  '\u0643\u0644\u0645\u0627\u062a \u0627\u0644\u0623\u0648\u0644\u0648\u064a\u0629\u060c \u0627\u0644\u0645\u0635\u0627\u062f\u0631\u060c \u0648\u0627\u0644\u0645\u0648\u0627\u0636\u064a\u0639 \u0627\u0644\u0645\u0633\u062a\u0628\u0639\u062f\u0629',
+                ),
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => context.push('/settings/sources'),
               ),
@@ -112,7 +134,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             icon: Icons.place_outlined,
             children: <Widget>[
               SwitchListTile(
-                title: const Text('\u062a\u0641\u0639\u064a\u0644 \u0627\u0644\u0645\u062d\u0644\u064a\u0627\u062a'),
+                title: const Text(
+                  '\u062a\u0641\u0639\u064a\u0644 \u0627\u0644\u0645\u062d\u0644\u064a\u0627\u062a',
+                ),
                 subtitle: const Text(
                   '\u064a\u0633\u062a\u062e\u062f\u0645 \u0645\u0648\u0642\u0639 \u062c\u0647\u0627\u0632\u0643 \u0644\u062a\u062d\u062f\u064a\u062f \u0627\u0644\u062f\u0648\u0644\u0629 \u0648\u0639\u0631\u0636 \u062a\u0628\u0648\u064a\u0628 \u0645\u062d\u0644\u064a\u0627\u062a. \u0644\u0627 \u062a\u064f\u0631\u0633\u0644 \u0627\u0644\u0625\u062d\u062f\u0627\u062b\u064a\u0627\u062a \u0644\u0644\u0633\u062d\u0627\u0628\u0629.',
                 ),
@@ -122,7 +146,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.my_location_outlined),
-                title: const Text('\u062a\u062d\u062f\u064a\u062f \u0627\u0644\u0645\u0648\u0642\u0639 \u0645\u0646 \u0627\u0644\u062c\u0647\u0627\u0632'),
+                title: const Text(
+                  '\u062a\u062d\u062f\u064a\u062f \u0627\u0644\u0645\u0648\u0642\u0639 \u0645\u0646 \u0627\u0644\u062c\u0647\u0627\u0632',
+                ),
                 subtitle: Text(
                   location?.hasRegion ?? false
                       ? '\u0627\u0644\u062f\u0648\u0644\u0629: ${location!.countryCode}${(location.city ?? '').isNotEmpty ? ' \u2014 ${location.city}' : ''}'
@@ -138,24 +164,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: (location?.updating ?? false)
                     ? null
                     : () => ref
-                        .read(locationProvider.notifier)
-                        .detectFromDevice(),
+                          .read(locationProvider.notifier)
+                          .detectFromDevice(),
               ),
               ListTile(
                 leading: const Icon(Icons.edit_location_alt_outlined),
-                title: const Text('\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0646\u0637\u0642\u0629 \u064a\u062f\u0648\u064a\u0627\u064b'),
+                title: const Text(
+                  '\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0646\u0637\u0642\u0629 \u064a\u062f\u0648\u064a\u0627\u064b',
+                ),
                 subtitle: const Text(
-                    '\u0628\u062f\u064a\u0644 \u0639\u0646\u062f \u0631\u0641\u0636 \u0625\u0630\u0646 \u0627\u0644\u0645\u0648\u0642\u0639 \u0623\u0648 \u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u062f\u064a\u062f\u0647'),
+                  '\u0628\u062f\u064a\u0644 \u0639\u0646\u062f \u0631\u0641\u0636 \u0625\u0630\u0646 \u0627\u0644\u0645\u0648\u0642\u0639 \u0623\u0648 \u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u062f\u064a\u062f\u0647',
+                ),
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => _showManualRegionDialog(context, ref, location),
               ),
               if (location?.hasRegion ?? false)
                 ListTile(
                   leading: const Icon(Icons.location_off_outlined),
-                  title: const Text('\u0645\u0633\u062d \u0645\u0648\u0642\u0639 \u0627\u0644\u062c\u0647\u0627\u0632'),
-                  onTap: () => ref
-                      .read(locationProvider.notifier)
-                      .clearDeviceRegion(),
+                  title: const Text(
+                    '\u0645\u0633\u062d \u0645\u0648\u0642\u0639 \u0627\u0644\u062c\u0647\u0627\u0632',
+                  ),
+                  onTap: () =>
+                      ref.read(locationProvider.notifier).clearDeviceRegion(),
                 ),
             ],
           ),
@@ -178,8 +208,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   categories.isEmpty
                       ? 'لا توجد تصنيفات متاحة بعد'
                       : categories
-                          .where(notifications.isCategoryEnabled)
-                          .join('، '),
+                            .where(notifications.isCategoryEnabled)
+                            .join('، '),
                 ),
                 trailing: const Icon(Icons.chevron_left),
                 enabled: categories.isNotEmpty,
@@ -210,8 +240,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SyncInfo(state: sync),
               if (sync != null && sync.hasErrors)
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Text(
                     '\u0645\u0644\u0641\u0627\u062a \u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u062f\u064a\u062b\u0647\u0627: ${sync.endpointErrors.keys.join('\u060c ')}',
                     style: Theme.of(context).textTheme.labelSmall,
@@ -219,10 +251,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ListTile(
                 leading: const Icon(Icons.refresh),
-                title: const Text('\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0622\u0646'),
+                title: const Text(
+                  '\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0622\u0646',
+                ),
                 onTap: sync?.isConfigured ?? false
                     ? () => ref.read(syncProvider.notifier).syncNow()
                     : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.monitor_heart_outlined),
+                title: const Text('تشخيص الاتصال والمزامنة'),
+                subtitle: const Text(
+                  'فحص الخادم وكتابة/قراءة قاعدة البيانات وتصدير سجل الأخطاء',
+                ),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => context.push('/settings/diagnostics'),
               ),
             ],
           ),
@@ -231,19 +274,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             icon: Icons.shield_outlined,
             children: <Widget>[
               ListTile(
-                leading: Icon(Icons.check_circle_outline, color: AppColors.success),
-                title: Text('\u0644\u0627 \u062a\u0633\u062c\u064a\u0644 \u062f\u062e\u0648\u0644'),
-                subtitle: Text('\u0644\u0627 \u062d\u0633\u0627\u0628\u060c \u0644\u0627 \u0628\u064a\u0627\u0646\u0627\u062a \u0634\u062e\u0635\u064a\u0629 \u0639\u0644\u0649 \u0627\u0644\u062e\u0627\u062f\u0645.'),
+                leading: Icon(
+                  Icons.check_circle_outline,
+                  color: AppColors.success,
+                ),
+                title: Text(
+                  '\u0644\u0627 \u062a\u0633\u062c\u064a\u0644 \u062f\u062e\u0648\u0644',
+                ),
+                subtitle: Text(
+                  '\u0644\u0627 \u062d\u0633\u0627\u0628\u060c \u0644\u0627 \u0628\u064a\u0627\u0646\u0627\u062a \u0634\u062e\u0635\u064a\u0629 \u0639\u0644\u0649 \u0627\u0644\u062e\u0627\u062f\u0645.',
+                ),
               ),
               ListTile(
-                leading: Icon(Icons.check_circle_outline, color: AppColors.success),
+                leading: Icon(
+                  Icons.check_circle_outline,
+                  color: AppColors.success,
+                ),
                 title: Text('\u0644\u0627 \u062a\u062a\u0628\u0651\u0639'),
-                subtitle: Text('\u0627\u0644\u0627\u0647\u062a\u0645\u0627\u0645\u0627\u062a \u0648\u0627\u0644\u0623\u0648\u0632\u0627\u0646 \u062a\u064f\u062d\u0633\u064e\u0628 \u0645\u062d\u0644\u064a\u0627\u064b \u0648\u0644\u0627 \u062a\u063a\u0627\u062f\u0631 \u062c\u0647\u0627\u0632\u0643.'),
+                subtitle: Text(
+                  '\u0627\u0644\u0627\u0647\u062a\u0645\u0627\u0645\u0627\u062a \u0648\u0627\u0644\u0623\u0648\u0632\u0627\u0646 \u062a\u064f\u062d\u0633\u064e\u0628 \u0645\u062d\u0644\u064a\u0627\u064b \u0648\u0644\u0627 \u062a\u063a\u0627\u062f\u0631 \u062c\u0647\u0627\u0632\u0643.',
+                ),
               ),
               ListTile(
-                leading: Icon(Icons.check_circle_outline, color: AppColors.success),
-                title: Text('\u0644\u0627 \u0625\u0639\u0644\u0627\u0646\u0627\u062a'),
-                subtitle: Text('\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0633\u0627\u062d\u0627\u062a \u0625\u0639\u0644\u0627\u0646\u064a\u0629 \u0645\u0641\u0639\u0651\u0644\u0629 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642.'),
+                leading: Icon(
+                  Icons.check_circle_outline,
+                  color: AppColors.success,
+                ),
+                title: Text(
+                  '\u0644\u0627 \u0625\u0639\u0644\u0627\u0646\u0627\u062a',
+                ),
+                subtitle: Text(
+                  '\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0633\u0627\u062d\u0627\u062a \u0625\u0639\u0644\u0627\u0646\u064a\u0629 \u0645\u0641\u0639\u0651\u0644\u0629 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642.',
+                ),
               ),
             ],
           ),
@@ -253,8 +315,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: Icons.info_outlined,
               children: <Widget>[
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -279,7 +343,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onPressed: _resetAll,
                 icon: const Icon(Icons.restore_outlined),
                 label: const Text(
-                    '\u0627\u0633\u062a\u0639\u0627\u062f\u0629 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0627\u0641\u062a\u0631\u0627\u0636\u064a\u0629'),
+                  '\u0627\u0633\u062a\u0639\u0627\u062f\u0629 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0627\u0641\u062a\u0631\u0627\u0636\u064a\u0629',
+                ),
               ),
             ),
           ),
@@ -303,16 +368,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: const Text(
-              '\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0646\u0637\u0642\u0629 \u064a\u062f\u0648\u064a\u0627\u064b'),
+            '\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0646\u0637\u0642\u0629 \u064a\u062f\u0648\u064a\u0627\u064b',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 DropdownButtonFormField<String>(
-                  initialValue:
-                      kCountryNames.containsKey(selected) ? selected : null,
+                  initialValue: kCountryNames.containsKey(selected)
+                      ? selected
+                      : null,
                   decoration: const InputDecoration(
-                      labelText: '\u0627\u0644\u062f\u0648\u0644\u0629'),
+                    labelText: '\u0627\u0644\u062f\u0648\u0644\u0629',
+                  ),
                   items: <DropdownMenuItem<String>>[
                     for (final e in kCountryNames.entries)
                       DropdownMenuItem<String>(
@@ -380,7 +448,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref.read(fcmServiceProvider.notifier).syncSubscriptions();
       return;
     }
-    final current = ref.read(notificationSettingsProvider).value ??
+    final current =
+        ref.read(notificationSettingsProvider).value ??
         NotificationSettings.defaults;
     if (!current.permissionExplained) {
       final accepted = await showDialog<bool>(
@@ -429,7 +498,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final live = ref.read(notificationSettingsProvider).value ??
+          final live =
+              ref.read(notificationSettingsProvider).value ??
               NotificationSettings.defaults;
           return AlertDialog(
             title: const Text('تصنيفات الإشعارات'),
@@ -468,7 +538,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0636\u0628\u0637'),
+        title: const Text(
+          '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0636\u0628\u0637',
+        ),
         content: const Text(
           '\u0633\u064a\u062a\u0645 \u0645\u0633\u062d \u0627\u0644\u062a\u0641\u0636\u064a\u0644\u0627\u062a \u0627\u0644\u0639\u0627\u0645\u0629 \u0648\u0627\u0644\u0633\u062c\u0644 \u0627\u0644\u0645\u0624\u0642\u062a \u0648\u0627\u0644\u0627\u0647\u062a\u0645\u0627\u0645\u0627\u062a. \u0627\u0644\u0645\u062d\u0641\u0648\u0638\u0627\u062a \u0633\u062a\u0628\u0642\u0649 \u0643\u0645\u0627 \u0647\u064a.',
         ),
@@ -479,7 +551,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0636\u0628\u0637'),
+            child: const Text(
+              '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0636\u0628\u0637',
+            ),
           ),
         ],
       ),
@@ -543,9 +617,21 @@ class _ThemeSelector extends StatelessWidget {
       child: Column(
         children: <Widget>[
           for (final option in <(ThemeMode, String, IconData)>[
-            (ThemeMode.system, '\u062d\u0633\u0628 \u0627\u0644\u0646\u0638\u0627\u0645', Icons.brightness_auto_outlined),
-            (ThemeMode.light, '\u0646\u0647\u0627\u0631\u064a', Icons.light_mode_outlined),
-            (ThemeMode.dark, '\u0644\u064a\u0644\u064a', Icons.dark_mode_outlined),
+            (
+              ThemeMode.system,
+              '\u062d\u0633\u0628 \u0627\u0644\u0646\u0638\u0627\u0645',
+              Icons.brightness_auto_outlined,
+            ),
+            (
+              ThemeMode.light,
+              '\u0646\u0647\u0627\u0631\u064a',
+              Icons.light_mode_outlined,
+            ),
+            (
+              ThemeMode.dark,
+              '\u0644\u064a\u0644\u064a',
+              Icons.dark_mode_outlined,
+            ),
           ])
             RadioListTile<ThemeMode>(
               title: Text(option.$2),
@@ -569,7 +655,9 @@ class _SyncInfo extends StatelessWidget {
     if (s == null) {
       return const ListTile(
         title: Text('\u0627\u0644\u062d\u0627\u0644\u0629'),
-        subtitle: Text('\u062c\u0627\u0631\u0650 \u0627\u0644\u062a\u062d\u0645\u064a\u0644\u2026'),
+        subtitle: Text(
+          '\u062c\u0627\u0631\u0650 \u0627\u0644\u062a\u062d\u0645\u064a\u0644\u2026',
+        ),
       );
     }
     final color = switch (s.status) {
@@ -589,12 +677,4 @@ class _SyncInfo extends StatelessWidget {
       ),
     );
   }
-}
-
-String formatSyncTime(DateTime value) {
-  final local = value.toLocal();
-  return '${local.year}/${local.month.toString().padLeft(2, '0')}/'
-      '${local.day.toString().padLeft(2, '0')} '
-      '${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}';
 }
