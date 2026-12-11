@@ -703,4 +703,22 @@ Worker كانت تُرفض قبل خروجها من الجهاز.
   (60.9MB). بناءً على طلب المستخدم بالحفاظ على النسخ السابقة، غُيّر
   `RELEASE_TAG` إلى `v1.1.0-sync-diagnostics` فقط، ولم يُمس أي شيء آخر في
   الـ workflow. الـ APK القديم ورابطه يبقيان كما هما.
+- Actions run: `48871036429` على commit `26905fe` → **success** (Analyze + Test
+  + Build + APK manifest verification + Release نشر).
+- APK: `61,401,896` بايت (~58.6 MiB؛ سجل البناء يقول 61.4MB).
+- SHA-256: `EFD47489CFED7603F06D571EB1337781921C80549D517D71A4214469CD0FDF09`
+  (يطابق digest في GitHub Release API).
+- رابط مباشر: `https://github.com/Jonrek/arabic-news-app/releases/download/v1.1.0-sync-diagnostics/ArabicNews-Cloudflare-Test.apk`
+- داخل APK (تحقق CI عبر `aapt2`): `uses-permission: android.permission.INTERNET`،
+  الحزمة `com.arabicnews.arabic_news`، `versionName='1.0.0'`،
+  `versionCode='1'`، `compileSdkVersion='36'`.
+- التوقيع: **debug** (سطر `signingConfig = signingConfigs.getByName("debug")`
+  في `android/app/build.gradle.kts`) — للاختبار فقط.
+- عنوان البيانات: `https://arabic-news-app.jonrek64.workers.dev` (نفس عنوان
+  Cloudflare، لم يتغيّر)، وقد جلب CI الملفات الستة منه ونجح في تحليل JSON.
+- الإصدار السابق `v1.0.0-cloudflare` لم يُمس: نفس الحجم
+  (`60,893,380`) ونفس SHA-256 (`2BDE36...F1209`).
+- تعذّر تنزيل APK محلياً للفحص المستقل لأن شبكة هذه البيئة تحجب
+  `release-assets.githubusercontent.com`؛ الفحص الموثّق أعلاه جرى داخل CI على
+  الملف الناتج قبل رفعه.
 
