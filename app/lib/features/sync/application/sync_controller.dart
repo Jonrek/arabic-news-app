@@ -416,24 +416,36 @@ class SyncController extends AsyncNotifier<SyncState> {
         }
       }
 
-      final cleanupWatch = Stopwatch()..start();
-      try {
-        await articlesDao.cleanupOldArticles(days: 7);
-        await socialDao.cleanupOld(days: 30);
+      // لا نُنظّف إلا بعد حفظ بيانات جديدة فعلاً؛ فشل مؤقت أو 304 لا يجب أن
+      // يحذف النسخة المحفوظة التي يعتمد عليها العرض عند انقطاع الشبكة.
+      final hasFreshData =
+          articlesWritten > 0 || postsWritten > 0 || sourcesWritten > 0;
+      if (hasFreshData) {
+        final cleanupWatch = Stopwatch()..start();
+        try {
+          await articlesDao.cleanupOldArticles(days: 7);
+          await socialDao.cleanupOld(days: 30);
+          logger.info(
+            category: DiagnosticCategory.lifecycle,
+            stage: DiagnosticStage.cleanup,
+            message: 'اكتمل تنظيف العناصر القديمة',
+            durationMs: cleanupWatch.elapsedMilliseconds,
+          );
+        } catch (error, stackTrace) {
+          record(
+            'cleanup',
+            SyncFailure.fromError(
+              error,
+              stage: DiagnosticStage.cleanup,
+              stackTrace: stackTrace,
+            ),
+          );
+        }
+      } else {
         logger.info(
           category: DiagnosticCategory.lifecycle,
           stage: DiagnosticStage.cleanup,
-          message: 'اكتمل تنظيف العناصر القديمة',
-          durationMs: cleanupWatch.elapsedMilliseconds,
-        );
-      } catch (error, stackTrace) {
-        record(
-          'cleanup',
-          SyncFailure.fromError(
-            error,
-            stage: DiagnosticStage.cleanup,
-            stackTrace: stackTrace,
-          ),
+          message: 'تُخطّى التنظيف: لا توجد بيانات جديدة محفوظة في هذه الدورة',
         );
       }
 
@@ -441,8 +453,7 @@ class SyncController extends AsyncNotifier<SyncState> {
       final counts = await _readBackCounts(logger, readBackWatch);
 
       final now = DateTime.now().toUtc();
-      final hasNewData =
-          articlesWritten > 0 || postsWritten > 0 || sourcesWritten > 0;
+      final hasNewData = hasFreshData;
       final hasLocalData = counts != null && counts.hasAny;
       final status = errors.isEmpty
           ? SyncStatus.success
