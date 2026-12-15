@@ -1,4 +1,5 @@
 import 'package:arabic_news/core/database/app_database.dart' as database;
+import 'package:arabic_news/core/database/connection.dart' as connection;
 import 'package:arabic_news/core/database/daos/articles_dao.dart';
 import 'package:arabic_news/core/database/daos/notifications_dao.dart';
 import 'package:arabic_news/core/database/daos/search_dao.dart';
@@ -240,6 +241,19 @@ void main() {
       final items = await notificationsDao.watchAll().first;
       expect(items.length, 1);
       expect(items.first.isRead, isTrue);
+    });
+  });
+
+  group('تهيئة SQLite', () {
+    test('temp_store في الذاكرة لتجنب الاعتماد على sqlite3_temp_directory', () async {
+      final row = await db.customSelect('PRAGMA temp_store').getSingle();
+      expect(row.read<int>('temp_store'), 2); // 2 = MEMORY
+    });
+
+    test('خيارات الاتصال الأصلي لا تلمس sqlite3_temp_directory عبر FFI', () async {
+      final options = connection.nativeDatabaseOptions();
+      expect(options.shareAcrossIsolates, isTrue);
+      expect(await options.tempDirectoryPath?.call(), isNull);
     });
   });
 }
