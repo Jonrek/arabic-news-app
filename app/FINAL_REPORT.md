@@ -1,6 +1,6 @@
 # التقرير النهائي — تطبيق «أخبار»
 
-> **التاريخ الأصلي:** 2026-12-02 (UTC) — **آخر تحديث:** 2026-12-04 (UTC)
+> **التاريخ الأصلي:** 2026-12-02 (UTC) — **آخر تحديث:** 2026-12-15 (UTC)
 > **المستودع:** <https://github.com/Jonrek/arabic-news-app> — خاص (Private)
 > **الفرع:** `main`
 > **النطاق المنفَّذ:** واجهة Flutter + خط البيانات الخلفي + النشر الآلي + فحص Chrome حقيقي + التوثيق + الأمان.
@@ -804,6 +804,15 @@ sqlite3.tempDirectory = cachebase;
 - جرى تعديل `.github/workflows/android-apk.yml` بموافقة صريحة من المستخدم:
   `RELEASE_TAG = v1.2.0-android-sqlite-fix` وإضافة الفرع
   `fix/android-sync-diagnostics-2026-12-11` إلى `push.branches`، دون أسرار.
-- نتيجة البناء والرابط والـ SHA-256 تُحدَّث في القسم نفسه بعد اكتمال تشغيل
-  Actions.
+- Actions run `49533059151` (commit `64d1e2a`) → **success**؛ تضمّن Analyze
+  وTest داخل البناء، ثم تحقق manifest عبر `aapt2`.
+- رابط التنزيل المباشر:
+  <https://github.com/Jonrek/arabic-news-app/releases/download/v1.2.0-android-sqlite-fix/ArabicNews-Cloudflare-Test.apk>
+- الحجم: `61,418,280` بايت؛ SHA-256 (من بيانات أصل GitHub):
+  `33757A0CE1FA22F9122E957666BD28C7A020088C9691E7B6E28A4B110674E0D3`.
+- فحص manifest داخل CI: الحزمة `com.arabicnews.arabic_news` وإذن
+  `android.permission.INTERNET` موجودان. التوقيع لا يزال **debug** للاختبار.
+- إصدارا `v1.0.0-cloudflare` و`v1.1.0-sync-diagnostics` لم يُمسّا.
+- لم يتوفر جهاز/محاكي Android لتثبيت APK فعلياً؛ التحقق كان عبر CI واختبارات
+  Drift محلياً.
 
