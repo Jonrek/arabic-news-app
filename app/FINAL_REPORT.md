@@ -722,3 +722,88 @@ Worker كانت تُرفض قبل خروجها من الجهاز.
   `release-assets.githubusercontent.com`؛ الفحص الموثّق أعلاه جرى داخل CI على
   الملف الناتج قبل رفعه.
 
+---
+
+## 14) إصلاح خطأ SQLite/Drift على Android وعدم ظهور الأخبار (2026-12-15)
+
+### السبب الجذري الموثّق
+
+`app/pubspec.yaml` كان يفرض على **كل المنصات**:
+
+```yaml
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: sqlite3
+```
+
+هذا الإعداد أُضيف أصلاً لتشغيل اختبارات Drift على Windows دون تنزيل SQLite من
+GitHub، لكن `package:sqlite3` 3.5.2 يقرأ `source` بشكل عام دون تصفية حسب نظام
+الهدف (`hook/compile/description.dart`)؛ لذلك يُجبر Android أيضاً على تحميل
+`libsqlite3.so` من النظام بدل نسخة SQLite المُجمّعة والمضمّنة في الحزمة.
+
+عند أول فتح لقاعدة البيانات ينفّذ `drift_flutter` 0.3.1 ما يلي
+(`lib/src/native.dart`):
+
+```dart
+sqlite3.tempDirectory = cachebase;
+```
+
+وهذا يكتب المتغير العام `sqlite3_temp_directory` عبر FFI
+(`sqlite3-3.5.2/lib/src/ffi/bindings.dart`) قبل تنفيذ أي استعلام. على Android،
+حيث مكتبة النظام لا توفّر هذا الرمز بصورة موثوقة عبر FFI، يُرمى `ArgumentError`
+هناك، فيفشل فتح DB بالكامل. النتائج الثانوية المبلغ عنها كانت لذلك السبب ذاته:
+
+- `ArticlesDao.count()` وقراءة المنشورات/المصادر تفشل عند أول وصول للـ DB،
+  فتُسجَّل رسائل «تعذّرت قراءة عدد الأخبار المحلية/المنشورات المحلية» كأخطاء
+  `database`.
+- `DatabaseProbe.run()` يفشل فيُنتج `ConnectionStatus.storageError`.
+- حفظ الأخبار بعد جلبها يفشل، وتبقى الواجهة بلا بيانات رغم نجاح الخادم.
+
+كما تبيّن سبب مستقل لاختفاء الأخبار المحفوظة: `SyncController` كان ينفّذ تنظيف
+الأقدم من 7 أيام **بعد كل محاولة مزامنة**، حتى عند الفشل أو 304، فتحذف النسخة
+المحفوظة غير المحفوظة bookmark.
+
+### الإصلاحات داخل `app/`
+
+| الملف | التغيير |
+|---|---|
+| `lib/core/database/connection_native.dart` | خيارات Drift الأصلية تعيد `null` من `tempDirectoryPath` كي لا يلمس `drift_flutter` المتغير `sqlite3_temp_directory` عبر FFI على Android؛ `shareAcrossIsolates` بقي `true`. |
+| `lib/core/database/app_database.dart` | في `beforeOpen`: `PRAGMA temp_store = MEMORY` كي لا يحتاج SQLite مجلد `/tmp` غير المتاح للتطبيق على Android، دون مساس مسار DB أو المخطط أو الهجرة. |
+| `lib/features/sync/application/sync_controller.dart` | التنظيف (7 أيام للأخبار، 30 يوماً للمنشورات) لا يعمل إلا بعد حفظ بيانات جديدة فعلاً؛ الفشل المؤقت أو 304 لا يحذف المحفوظ. |
+| `lib/features/news_feed/presentation/news_feed_screen.dart` | خطأ قراءة القائمة لم يَعُد يُخفي البيانات المحفوظة؛ يظهر شريط تنبيه مع زر «مزامنة الآن»، وحالة الفراغ/التحميل بقيت واضحة. |
+| `lib/features/news_feed/application/news_feed_controller.dart` | إعادة حساب الخلاصة عند وصول الموقع/المصادر/الإعدادات، حتى لو لم يتغير جدول `articles`. |
+| `test/database_test.dart` | اختبارا انحدار: `temp_store = 2 (MEMORY)`، وخيارات الاتصال الأصلي لا تضبط temp directory عبر FFI. |
+| `test/sync_controller_test.dart` | اختبار انحدار: فشل المزامنة لا يحذف خبراً محلياً أقدم من 7 أيام. |
+
+لم يُغيَّر إصدار أي حزمة، ولم يُمسّ مسار قاعدة البيانات `news_app_db` أو
+`schemaVersion` أو بيانات المستخدم (`is_bookmarked`/`is_read`)، ولم تلمس
+المزامنة `backend/` أو `public_data/`.
+
+### التحقق
+
+- `flutter pub get`: ناجح.
+- `flutter analyze --no-fatal-infos`: **No issues found**.
+- `flutter test`: **92/92 ناجح** (بعد إضافة 3 اختبارات انحدار؛ كان العدد 89).
+- اختبارات Backend: **103 OK**.
+- لم يتوفر جهاز أو محاكي Android في هذه البيئة؛ لذلك لم يُدعَ تثبيت فعلي على
+  جهاز. التحقق النهائي لسلوك Android جرى عبر بناء APK في GitHub Actions.
+
+### ملاحظة عن الإعداد المتبقي
+
+إزالة `hooks.user_defines.sqlite3.source: system` تماماً هي الصيغة المثالية
+على المدى الطويل (تضمين SQLite الرسمي على كل المنصات)، لكنها تجعل اختبارات
+هذه البيئة على Windows تحاول تنزيل الملف من GitHub، والشبكة هنا تحجب ذلك
+(تحقّق عملياً). لذلك بقي الإعداد كما هو، وعولج الأثر بـ `temp_store = MEMORY` وتخطي
+`setTempDirectory`، وهو حل متوافق مع الإصدارات المثبتة: `drift 2.35.4`،
+`drift_flutter 0.3.1`، `sqlite3 3.5.2`.
+
+### APK
+
+- جرى تعديل `.github/workflows/android-apk.yml` بموافقة صريحة من المستخدم:
+  `RELEASE_TAG = v1.2.0-android-sqlite-fix` وإضافة الفرع
+  `fix/android-sync-diagnostics-2026-12-11` إلى `push.branches`، دون أسرار.
+- نتيجة البناء والرابط والـ SHA-256 تُحدَّث في القسم نفسه بعد اكتمال تشغيل
+  Actions.
+

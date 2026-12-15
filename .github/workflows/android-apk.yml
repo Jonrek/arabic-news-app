@@ -9,7 +9,7 @@ on:
         default: 'https://arabic-news-app.jonrek64.workers.dev'
         type: string
   push:
-    branches: [ci/android-apk, fix/news-loading-2026-12-10]
+    branches: [ci/android-apk, fix/news-loading-2026-12-10, fix/android-sync-diagnostics-2026-12-11]
     paths:
       - '.github/workflows/android-apk.yml'
       - 'app/lib/**'
@@ -36,7 +36,7 @@ jobs:
         working-directory: app
     env:
       API_BASE_URL: ${{ inputs.api_base_url || 'https://arabic-news-app.jonrek64.workers.dev' }}
-      RELEASE_TAG: v1.1.0-sync-diagnostics
+      RELEASE_TAG: v1.2.0-android-sqlite-fix
       ASSET_NAME: ArabicNews-Cloudflare-Test.apk
 
     steps:
