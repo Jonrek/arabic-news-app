@@ -343,6 +343,15 @@ void main() {
       final fixture = File('test/fixtures/latest_production_sample.json');
       final production =
           jsonDecode(fixture.readAsStringSync()) as Map<String, dynamic>;
+      // Keep fixture shape realistic but not date-fragile: cleanup removes
+      // articles older than 7 days, so normalize timestamps to "now".
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      production['generated_at'] = nowIso;
+      final arts = (production['articles'] as List).cast<Map<String, dynamic>>();
+      for (final a in arts) {
+        a['published_at'] = nowIso;
+        a['fetched_at'] = nowIso;
+      }
       final database = db.AppDatabase.forTesting(NativeDatabase.memory());
       final logger = DiagnosticsLogger(sink: InMemoryDiagnosticsLogSink());
       final http = _MapHttp(_all(latest: production));

@@ -816,3 +816,64 @@ sqlite3.tempDirectory = cachebase;
 - لم يتوفر جهاز/محاكي Android لتثبيت APK فعلياً؛ التحقق كان عبر CI واختبارات
   Drift محلياً.
 
+## 15) الإصلاح الجذري لفشل sqlite3_initialize على Android (2026-12-19)
+
+### السبب الجذري (مؤكد بالأدلة)
+
+سجل التشخيص من جهاز Android (rabic-news-diagnostics-2026-12-15T12-18-30-337665Z.jsonl) أظهر:
+
+- الشبكة/الخادم سليمان: latest.json يُجلب بنجاح (200 خبر) والتحليل ناجح.
+- كل عملية DB تفشل بنفس الخطأ: Bad state: ... sqlite3_initialize => DatabaseException(couldn't initialize sqlite3) من مسار FFI (package:sqlite3/src/ffi/...).
+- النتيجة: saved_count=0 وواجهة المزامنة تفشل/لا تعرض أخباراً محفوظة.
+
+السبب في الكود كان في pp/pubspec.yaml (مُلتزم سابقاً): كان يفرض عالمياً
+
+`yaml
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: sqlite3
+`
+
+هذا override كان مضافاً لتجاوز حجب تنزيل أصول sqlite3 أثناء اختبارات Windows المحلية، لكنه كان يُطبَّق على **كل المنصات**. على Android يعني ذلك تحميل libsqlite3.so الخاصة بالنظام عبر المسار system بدلاً من مكتبة SQLite المناسبة التي يوفرها/يبنيها hook حزمة sqlite3 لمنصة Android/ABI. عندها تفشل استدعاءات FFI الحساسة (مثل sqlite3_initialize / إعداد temp directory) على بعض الأجهزة، فينهار فتح/استخدام DB بالكامل.
+
+ملاحظة: محاولة سابقة أزلت تمرير 	empDirectoryPath: null لكنها لم تعالج السبب الجذري لأن override الـ system ظل موجوداً في pubspec.yaml الملتزم؛ لذلك كان APK 1.2.0-android-sqlite-fix ما زال معرضاً لنفس العطل.
+
+### الإصلاح
+
+| الملف | التغيير |
+|---|---|
+| pp/pubspec.yaml | إزالة override العالمي لـ sqlite3.source/name_windows من النسخة الملتزمة (مع تعليق واضح يمنع إعادته). الاختبارات المحلية على Windows تستخدم override مؤقت غير ملتزم فقط عند الحاجة. |
+| pp/lib/core/database/connection_native.dart | العودة لإعداد drift_flutter الافتراضي الآمن لاختيار مجلد temp داخل مساحة التطبيق (shareAcrossIsolates: true)، وعدم فرض 	empDirectoryPath: null وعدم فرض SQLite النظامية. |
+| pp/lib/core/database/app_database.dart | الإبقاء على PRAGMA foreign_keys = ON وPRAGMA temp_store = MEMORY في eforeOpen لتقليل اعتماد SQLite على ملفات temp. |
+| pp/lib/core/diagnostics/diagnostics_providers.dart | DatabaseProbe يُسجّل نص الخطأ الحقيقي ($error) بدل رسالة عامة، حتى يظهر سبب فشل الفتح/الكتابة في التشخيص. |
+| pp/test/database_test.dart | تحديث اختبارات تهيئة SQLite: التأكد من 	emp_store=MEMORY ومن خيارات الاتصال الأصلية الآمنة. |
+| pp/test/sync_controller_test.dart | اختبار انحدار: المزامنة **لا** تُعتبر ناجحة عندما يتم جلب/تحليل الأخبار لكن فشل حفظ/قراءة DB المحلية (يتحقق من عدم نجاح الحالة، rticlesWritten=0، وتسجيل خطأ latest.json). |
+| pp/test/sync_per_file_test.dart | جعل اختبار حمولة الإنتاج غير حساس للتاريخ (تطبيع timestamps إلى "الآن" داخل الاختبار فقط) لأن التنظيف يحذف أخباراً أقدم من 7 أيام؛ بدون تغيير في منطق الإنتاج. |
+| .github/workflows/android-apk.yml | رفع RELEASE_TAG إلى 1.3.0-android-sqlite-init-fix (إصدار جديد غير مستبدِل) لنشر APK إصلاح Android. |
+
+### لماذا هذا يعالج السبب وليس العرض
+
+- يزيل مصدر تحميل مكتبة SQLite النظامية غير المتوافقة على Android (السبب الجذري المرصود في sqlite3_initialize).
+- يبقي مسار temp الآمن الذي يتوقعه drift_flutter على Android.
+- لا يغير مخطط DB/المستخدمين/البيانات؛ لا حذف للبيانات المحفوظة، ولا تعطيل للتطبيق عند فشل DB (يُسجَّل الخطأ ويظهر للمستخدم كحالة فشل/مخزن محلي).
+- المزامنة لا تُبلغ نجاحاً كاذباً عند فشل حفظ/قراءة الأخبار محلياً (مغطاة باختبار).
+
+### التحقق المحلي
+
+- lutter pub get (Windows): تم مع override محلي مؤقت غير ملتزم فقط بسبب حجب تنزيل أصول sqlite3؛ ثم أُعيد pubspec.yaml فوراً للوضع الملتزم.
+- lutter analyze --no-fatal-infos: **No issues found**.
+- lutter test (مستهدف/متاح محلياً مع override المؤقت): 	est/database_test.dart + 	est/sync_controller_test.dart = **19 passed**؛ 	est/sync_per_file_test.dart = **6 passed** (يشمل دورة payload الإنتاج).
+- محاولة lutter test الكاملة على هذه البيئة أوقفتها عطل أداة Flutter المحلي بعد التشغيل (crash في flutter_tools)، وليست نتيجة اختبار فاشلة؛ لذلك لم يُعتمد عليها كدليل نجاح كامل.
+- Backend: python -m unittest discover -s backend/tests = **103 OK**.
+
+### CI / APK
+
+- سيتم بناء APK عبر GitHub Actions على tag الجديد 1.3.0-android-sqlite-init-fix بعد push (لا يوجد جهاز Android/محاكي في هذه البيئة).
+- رابط/حجم/SHA256 ونتيجة فحص manifest ستُضاف بعد اكتمال تشغيل Actions.
+
+### قيود
+
+- لم يُختبر على جهاز Android/محاكي فعلي داخل هذه الجلسة؛ التحقق النهائي هو تثبيت APK الجديد على جهاز أظهر مشكلة sqlite3_initialize والتأكد من حفظ/عرض 200 خبر.
+- بيئة Windows المحلية تحجب تنزيل أصول sqlite3 hook من GitHub؛ لذلك أوامر Flutter المحلية احتاجت override مؤقت غير ملتزم ثم استعادة فورية.

@@ -1,4 +1,4 @@
-name: Android APK
+﻿name: Android APK
 
 on:
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
         working-directory: app
     env:
       API_BASE_URL: ${{ inputs.api_base_url || 'https://arabic-news-app.jonrek64.workers.dev' }}
-      RELEASE_TAG: v1.2.0-android-sqlite-fix
+      RELEASE_TAG: v1.3.0-android-sqlite-init-fix
       ASSET_NAME: ArabicNews-Cloudflare-Test.apk
 
     steps:
@@ -159,7 +159,8 @@ jobs:
             gh release create "$RELEASE_TAG" \
               "dist/$ASSET_NAME" "dist/$ASSET_NAME.sha256" \
               --target "$GITHUB_SHA" \
-              --title "Arabic News — Cloudflare test build" \
+              --title "Arabic News â€” Cloudflare test build" \
               --notes "$NOTES" \
               --prerelease
           fi
+

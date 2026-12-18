@@ -1,4 +1,4 @@
-import 'package:arabic_news/core/database/app_database.dart' as db;
+﻿import 'package:arabic_news/core/database/app_database.dart' as db;
 import 'package:arabic_news/core/database/daos/articles_dao.dart';
 import 'package:arabic_news/core/network/api_endpoints.dart';
 import 'package:arabic_news/core/network/api_exceptions.dart';
@@ -34,6 +34,15 @@ class _FakeHttp extends HttpClientService {
       return r;
     }
     throw const ApiException(ApiErrorKind.network, 'unexpected');
+  }
+}
+
+class _FailingCountArticlesDao extends ArticlesDao {
+  _FailingCountArticlesDao(super.db);
+
+  @override
+  Future<int> count() async {
+    throw StateError('simulated sqlite read-back failure');
   }
 }
 
@@ -173,5 +182,34 @@ void main() {
     await container.read(syncProvider.future);
     await container.read(syncProvider.notifier).syncNow();
     expect(await articlesDao.count(), 1);
+  });
+
+  test('لا تعتبر المزامنة ناجحة إذا فشل حفظ/قراءة الأخبار المحلية', () async {
+    final prefs = AppPreferences.instance;
+    final fake = _FakeHttp({
+      'latest.json': _latest(n: 3),
+      'social.json': _social(),
+      'meta.json': _meta(),
+      'app_config.json': _appConfig(),
+      'ads_config.json': _ads(),
+      'sources_public.json': _sources(),
+    });
+    final database = db.AppDatabase.forTesting(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      httpClientProvider.overrideWithValue(fake),
+      apiEndpointsProvider.overrideWithValue(ApiEndpoints.forTesting('http://localhost:8080')),
+      preferencesProvider.overrideWithValue(prefs),
+      databaseProvider.overrideWithValue(database),
+      articlesDaoProvider.overrideWithValue(_FailingCountArticlesDao(database)),
+    ]);
+    addTearDown(() async { container.dispose(); await database.close(); });
+
+    await container.read(syncProvider.future);
+    await container.read(syncProvider.notifier).syncNow();
+    final state = container.read(syncProvider).value!;
+    // يجب ألا تُبلغ المزامنة عن نجاح حفظ الأخبار عندما تفشل قراءة/حفظ DB.
+    expect(state.status, isNot(SyncStatus.success));
+    expect(state.articlesWritten, 0);
+    expect(state.endpointErrors.keys, contains('latest.json'));
   });
 }

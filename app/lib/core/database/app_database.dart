@@ -34,9 +34,7 @@ class AppDatabase extends _$AppDatabase {
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
-          // لا نضبط sqlite3_temp_directory عبر FFI على Android (قد لا يوجد
-          // الرمز في مكتبة النظام)، لذا نمنع SQLite من استخدام ملفات مؤقتة
-          // في /tmp غير المتاح للتطبيق بدلًا من ذلك.
+          // تجنّب كتابة ملفات temp في مسارات غير مناسبة (خصوصاً Android).
           await customStatement('PRAGMA temp_store = MEMORY');
         },
       );

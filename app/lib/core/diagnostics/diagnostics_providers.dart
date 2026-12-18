@@ -1,9 +1,9 @@
-import 'package:arabic_news/core/database/app_database.dart';
+﻿import 'package:arabic_news/core/database/app_database.dart';
 import 'package:arabic_news/core/diagnostics/diagnostics_log_sink.dart';
 import 'package:arabic_news/core/diagnostics/diagnostics_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// ملف السجل داخل مساحة التطبيق الخاصة (JSONL مع تدوير).
+/// ملف السجل داخل مساحة التخزين الخاصة (JSONL مع تدوير).
 final Provider<DiagnosticsLogSink> diagnosticsLogSinkProvider =
     Provider<DiagnosticsLogSink>((ref) {
       final sink = FileDiagnosticsLogSink();
@@ -19,7 +19,7 @@ final Provider<DiagnosticsLogger> diagnosticsLoggerProvider =
       );
     });
 
-/// اختبار كتابة/قراءة آمن داخل التخزين المحلي دون المساس ببيانات المستخدم.
+/// اختبار قراءة/كتابة سريع داخل التخزين المحلي دون المساس ببيانات المستخدم.
 class DatabaseProbeResult {
   const DatabaseProbeResult({
     required this.ok,
@@ -35,8 +35,8 @@ class DatabaseProbeResult {
 class DatabaseProbe {
   const DatabaseProbe();
 
-  /// ينشئ جدولاً مؤقتاً، يكتب سطراً، يقرأه، ثم يحذفه داخل معاملة واحدة.
-  /// لا يلمس أي جدول من جداول المستخدم.
+  /// ينشئ جدولًا مؤقتًا، يكتب سطرًا، يقرأه ثم يحذفه داخل معاملة واحدة.
+  /// لا يلمس جداول المستخدم.
   Future<DatabaseProbeResult> run(AppDatabase database) async {
     final stopwatch = Stopwatch()..start();
     try {
@@ -60,14 +60,14 @@ class DatabaseProbe {
       stopwatch.stop();
       return DatabaseProbeResult(
         ok: true,
-        message: 'تمت كتابة وقراءة سجل مؤقت بنجاح.',
+        message: 'تم اختبار قراءة/كتابة سجل مؤقت بنجاح.',
         durationMs: stopwatch.elapsedMilliseconds,
       );
     } catch (error) {
       stopwatch.stop();
       return DatabaseProbeResult(
         ok: false,
-        message: 'تعذّر اختبار التخزين المحلي.',
+        message: 'تعذر اختبار التخزين المحلي: $error',
         durationMs: stopwatch.elapsedMilliseconds,
       );
     }

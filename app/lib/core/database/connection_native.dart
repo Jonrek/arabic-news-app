@@ -1,4 +1,4 @@
-/// اتصال قاعدة البيانات على Android / iOS / Desktop.
+﻿/// اتصال قاعدة البيانات على Android / iOS / Desktop.
 ///
 /// هذا الملف لا يُترجم على الويب (انظر `connection.dart`).
 library;
@@ -8,14 +8,13 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 /// خيارات الاتصال الأصلي.
 ///
-/// drift_flutter يكتب المتغير العام sqlite3_temp_directory عند أول فتح.
-/// على Android يُحمَّل sqlite3 من النظام (انظر hooks في pubspec.yaml)، وهذا
-/// الرمز قد يكون غير متاح عبر FFI فيُرمى ArgumentError قبل أي SQL. نتخطى
-/// هذا المسار ونعتمد PRAGMA temp_store = MEMORY في beforeOpen بدلًا منه.
+/// الإعداد الافتراضي لـ drift_flutter يختار مجلداً مؤقتاً آمناً داخل مساحة
+/// التطبيق (مهم على Android لأن /tmp غير متاح). لا نفرض tempDirectoryPath=null
+/// ولا نستخدم source=system لمكتبة sqlite3 في pubspec، لأن ذلك يحمّل libsqlite3
+/// النظامية وقد يفشل حل رموز FFI (مثل sqlite3_initialize) على Android.
 DriftNativeOptions nativeDatabaseOptions() {
-  return DriftNativeOptions(
+  return const DriftNativeOptions(
     shareAcrossIsolates: true,
-    tempDirectoryPath: () async => null,
   );
 }
 
