@@ -870,10 +870,18 @@ hooks:
 
 ### CI / APK
 
-- سيتم بناء APK عبر GitHub Actions على tag الجديد 1.3.0-android-sqlite-init-fix بعد push (لا يوجد جهاز Android/محاكي في هذه البيئة).
-- رابط/حجم/SHA256 ونتيجة فحص manifest ستُضاف بعد اكتمال تشغيل Actions.
+- Actions run: `50391682897` على commit `9fb22bd` — **success** (Analyze + Test + Build + Verify APK manifest + Publish Release).
+  <https://github.com/Jonrek/arabic-news-app/actions/runs/50391682897>
+- Release/tag الجديد (غير مستبدِل): `v1.3.0-android-sqlite-init-fix`
+  <https://github.com/Jonrek/arabic-news-app/releases/tag/v1.3.0-android-sqlite-init-fix>
+- رابط APK المباشر:
+  <https://github.com/Jonrek/arabic-news-app/releases/download/v1.3.0-android-sqlite-init-fix/ArabicNews-Cloudflare-Test.apk>
+- الحجم: `66,588,546` بايت.
+- SHA-256 (من digest أصل Release): `106d5892989728241d315aa1091d0e8c0823f7837a8539faff9879468a715c34`.
+- فحص manifest داخل CI (خطوة `Verify built APK manifest`): **نجح**، ويتحقق من وجود `android.permission.INTERNET` ومن الحزمة/الإصدار قبل النشر.
+- ملاحظة: لم يتم تنزيل APK محلياً في هذه البيئة بسبب حجب شبكة على نطاق `release-assets.githubusercontent.com`؛ التحقق المعتمد هو نتيجة CI + digest/metadata من GitHub Release API.
 
 ### قيود
 
-- لم يُختبر على جهاز Android/محاكي فعلي داخل هذه الجلسة؛ التحقق النهائي هو تثبيت APK الجديد على جهاز أظهر مشكلة sqlite3_initialize والتأكد من حفظ/عرض 200 خبر.
+- لم يُختبر على جهاز Android/محاكي فعلي داخل هذه الجلسة؛ التحقق النهائي هو تثبيت APK الجديد على جهاز أظهر مشكلة `sqlite3_initialize` والتأكد من حفظ/عرض 200 خبر.
 - بيئة Windows المحلية تحجب تنزيل أصول sqlite3 hook من GitHub؛ لذلك أوامر Flutter المحلية احتاجت override مؤقت غير ملتزم ثم استعادة فورية.
