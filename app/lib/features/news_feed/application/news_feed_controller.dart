@@ -108,6 +108,15 @@ class NewsFeedController extends AsyncNotifier<FeedState> {
     ref.watch(settingsProvider);
     ref.watch(locationProvider);
 
+    // الأخبار المحفوظة قد تظهر بعد اكتمال الموقع/المصادر/الإعدادات، دون أي
+    // تغيير في جدول articles؛ أعد الحساب عند وصول أي من هذه المدخلات.
+    void recomputeOnDependencyChange(Object? previous, Object? next) =>
+        _recompute();
+    ref.listen(locationProvider, recomputeOnDependencyChange);
+    ref.listen(appConfigProvider, recomputeOnDependencyChange);
+    ref.listen(settingsProvider, recomputeOnDependencyChange);
+    ref.listen(sourceRegionsByIdProvider, recomputeOnDependencyChange);
+
     final stream = dao.watchAll(limit: 300);
     final initial = await stream.first;
     final subscription = stream.listen((rows) {

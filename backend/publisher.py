@@ -109,16 +109,24 @@ def build_meta(
         elif provider:
             classified += 1
     failed = int(stats.get("failed_sources", 0))
+    successful = int(stats.get("successful_sources", 0))
+    if failed == 0:
+        run_status = "success"
+    elif successful == 0:
+        # لا مصدر نجح: التشغيل فاشل حتى لو بقيت بيانات قديمة معروضة.
+        run_status = "failed"
+    else:
+        run_status = "partial_success"
     return {
         "schema_version": SCHEMA_VERSION,
         "last_updated_utc": now,
-        "run_status": "success" if failed == 0 else "partial_success",
+        "run_status": run_status,
         "total_articles": len(articles),
         "new_articles": int(stats.get("new_articles", 0)),
         "classified_articles": classified,
         "fallback_articles": fallback,
         "social_posts": len(social),
-        "successful_sources": int(stats.get("successful_sources", 0)),
+        "successful_sources": successful,
         "failed_sources": failed,
         "ai_provider_usage": usage,
     }

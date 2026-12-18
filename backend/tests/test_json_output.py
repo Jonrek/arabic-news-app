@@ -151,6 +151,15 @@ class TestPublishAndValidate(unittest.TestCase):
             meta = json.loads((Path(tmp) / "meta.json").read_text(encoding="utf-8"))
         self.assertEqual(meta["run_status"], "partial_success")
 
+    def test_failed_status_when_no_source_succeeds(self):
+        state = state_document()
+        state["stats"]["successful_sources"] = 0
+        state["stats"]["failed_sources"] = 3
+        with tempfile.TemporaryDirectory() as tmp:
+            publisher.publish(state, sources_document(), tmp, NOW)
+            meta = json.loads((Path(tmp) / "meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["run_status"], "failed")
+
     def test_app_config_is_not_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             publisher.publish(state_document(), sources_document(), tmp, NOW)

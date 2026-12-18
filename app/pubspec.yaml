@@ -1,4 +1,4 @@
-name: arabic_news
+﻿name: arabic_news
 description: "تطبيق أخبار عربي ذكي — واجهة Flutter تعتمد على البيانات السحابية الحقيقية."
 publish_to: "none"
 version: 1.0.0+1
@@ -27,6 +27,9 @@ dependencies:
   shared_preferences: ^2.3.0
   flutter_secure_storage: ^9.2.0
 
+  # App-private diagnostics files (transitive already; direct for the log sink)
+  path_provider: ^2.1.6
+
   # Network & parsing
   http: ^1.2.0
   dart_rss: ^3.0.3
@@ -50,14 +53,11 @@ dependencies:
 dependency_overrides:
   intl: 0.20.2
 
-# بيئة الاختبار على Windows لا تصل إلى GitHub لتنزيل SQLite المُجمّع مسبقاً.
-# نستخدم نسخة SQLite المتاحة محلياً (3.50.4 مع FTS5) لتشغيل اختبارات Drift.
-# على Web يبقى الاتصال بـ sqlite3.wasm، وعلى Android/iOS يُحمَّل sqlite3 من النظام.
-hooks:
-  user_defines:
-    sqlite3:
-      source: system
-      name_windows: sqlite3
+# مهم: لا نُعيد تعريف sqlite3.source إلى system.
+# كان ذلك يكسر Android لأنه يفرض تحميل libsqlite3.so من النظام، فتفشل رموز
+# FFI مثل sqlite3_initialize على بعض الأجهزة/الـ ABI. السلوك الافتراضي لحزمة
+# sqlite3 (تحميل/بناء المكتبة المناسبة لكل منصة) هو الصحيح.
+# لاختبارات Windows في بيئة بلا تنزيل، يمكن حقن override محلي غير ملتزم فقط.
 
 dev_dependencies:
   flutter_test:

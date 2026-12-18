@@ -1,10 +1,12 @@
-import 'package:arabic_news/core/database/app_database.dart' as db;
+﻿import 'package:arabic_news/core/database/app_database.dart' as db;
+import 'package:arabic_news/core/database/daos/articles_dao.dart';
 import 'package:arabic_news/core/network/api_endpoints.dart';
 import 'package:arabic_news/core/network/api_exceptions.dart';
 import 'package:arabic_news/core/network/http_client.dart';
 import 'package:arabic_news/core/preferences/app_preferences.dart';
 import 'package:arabic_news/core/providers/core_providers.dart';
 import 'package:arabic_news/features/sync/application/sync_controller.dart';
+import 'package:arabic_news/shared/models/article.dart';
 import 'package:arabic_news/shared/providers/database_providers.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +34,15 @@ class _FakeHttp extends HttpClientService {
       return r;
     }
     throw const ApiException(ApiErrorKind.network, 'unexpected');
+  }
+}
+
+class _FailingCountArticlesDao extends ArticlesDao {
+  _FailingCountArticlesDao(super.db);
+
+  @override
+  Future<int> count() async {
+    throw StateError('simulated sqlite read-back failure');
   }
 }
 
@@ -134,5 +145,71 @@ void main() {
     final state = container2.read(syncProvider).value!;
     expect(state.status, SyncStatus.partial);
     expect(state.message, contains('\u0622\u062e\u0631 \u0646\u0633\u062e\u0629 \u0645\u062d\u0641\u0648\u0638\u0629'));
+  });
+
+  test('فشل المزامنة لا يحذف الأخبار المحفوظة القديمة', () async {
+    final prefs = AppPreferences.instance;
+    final database = db.AppDatabase.forTesting(NativeDatabase.memory());
+    final articlesDao = ArticlesDao(database);
+    final seed = Article.fromJson(
+      (_latest()['articles'] as List<Object?>).first as Map<String, dynamic>,
+    );
+    await articlesDao.upsertCloudArticles(<Article>[seed]);
+    expect(await articlesDao.count(), 1);
+
+    final failing = _FakeHttp({
+      for (final key in <String>[
+        'latest.json',
+        'social.json',
+        'meta.json',
+        'app_config.json',
+        'ads_config.json',
+        'sources_public.json',
+      ])
+        key: const ApiException(ApiErrorKind.network, 'down'),
+    });
+    final container = ProviderContainer(overrides: [
+      httpClientProvider.overrideWithValue(failing),
+      apiEndpointsProvider.overrideWithValue(ApiEndpoints.forTesting('http://localhost:8080')),
+      preferencesProvider.overrideWithValue(prefs),
+      databaseProvider.overrideWithValue(database),
+    ]);
+    addTearDown(() async {
+      container.dispose();
+      await database.close();
+    });
+
+    await container.read(syncProvider.future);
+    await container.read(syncProvider.notifier).syncNow();
+    expect(await articlesDao.count(), 1);
+  });
+
+  test('لا تعتبر المزامنة ناجحة إذا فشل حفظ/قراءة الأخبار المحلية', () async {
+    final prefs = AppPreferences.instance;
+    final fake = _FakeHttp({
+      'latest.json': _latest(n: 3),
+      'social.json': _social(),
+      'meta.json': _meta(),
+      'app_config.json': _appConfig(),
+      'ads_config.json': _ads(),
+      'sources_public.json': _sources(),
+    });
+    final database = db.AppDatabase.forTesting(NativeDatabase.memory());
+    final container = ProviderContainer(overrides: [
+      httpClientProvider.overrideWithValue(fake),
+      apiEndpointsProvider.overrideWithValue(ApiEndpoints.forTesting('http://localhost:8080')),
+      preferencesProvider.overrideWithValue(prefs),
+      databaseProvider.overrideWithValue(database),
+      articlesDaoProvider.overrideWithValue(_FailingCountArticlesDao(database)),
+    ]);
+    addTearDown(() async { container.dispose(); await database.close(); });
+
+    await container.read(syncProvider.future);
+    await container.read(syncProvider.notifier).syncNow();
+    final state = container.read(syncProvider).value!;
+    // يجب ألا تُبلغ المزامنة عن نجاح حفظ الأخبار عندما تفشل قراءة/حفظ DB.
+    expect(state.status, isNot(SyncStatus.success));
+    expect(state.articlesWritten, 0);
+    expect(state.endpointErrors.keys, contains('latest.json'));
   });
 }

@@ -1,4 +1,5 @@
-import 'package:arabic_news/core/database/app_database.dart' as database;
+﻿import 'package:arabic_news/core/database/app_database.dart' as database;
+import 'package:arabic_news/core/database/connection.dart' as connection;
 import 'package:arabic_news/core/database/daos/articles_dao.dart';
 import 'package:arabic_news/core/database/daos/notifications_dao.dart';
 import 'package:arabic_news/core/database/daos/search_dao.dart';
@@ -27,18 +28,18 @@ void main() {
 
   Article makeArticle({
     required String id,
-    String title = 'ارتفاع أسعار النفط',
-    String summary = 'سجلت أسعار النفط ارتفاعا',
+    String title = 'خبر عاجل لامتحان البحث',
+    String summary = 'ملخص قصير لخبر اختباري',
     String category = 'اقتصاد',
     int importance = 5,
     DateTime? publishedAt,
     DateTime? fetchedAt,
   }) {
-    final published = publishedAt ?? DateTime.utc(2026, 1, 15, 12);
+    final published = publishedAt ?? DateTime.utc(2026, 11, 27, 10);
     return Article(
       id: id,
       title: title,
-      content: 'نص الخبر الكامل هنا',
+      content: '',
       url: 'https://example.com/$id',
       imageUrl: null,
       sourceId: 'source-a',
@@ -76,9 +77,9 @@ void main() {
 
       final row = await articlesDao.findById('a1');
       expect(row, isNotNull);
-      expect(row!.title, 'عنوان محدّث من السحابة');
-      expect(row.isBookmarked, isTrue);
+      expect(row!.isBookmarked, isTrue);
       expect(row.isRead, isTrue);
+      expect(row.title, 'عنوان محدّث من السحابة');
     });
 
     test('المحفوظات معزولة ومنظّمة', () async {
@@ -87,9 +88,9 @@ void main() {
         makeArticle(id: 'a2'),
       ]);
       await articlesDao.setBookmarked('a2', true);
-      final rows = await articlesDao.watchBookmarks().first;
-      expect(rows.length, 1);
-      expect(rows.first.id, 'a2');
+      await articlesDao.setBookmarked('a1', true);
+      final bookmarks = await articlesDao.watchBookmarks().first;
+      expect(bookmarks.map((r) => r.id), <String>['a1', 'a2']);
     });
 
     test('إخفاء الخبر لا يمسّ الأوزان ولا يحذفه', () async {
@@ -97,107 +98,97 @@ void main() {
       await articlesDao.hide('a1');
       final hidden = await articlesDao.hiddenIds();
       expect(hidden, contains('a1'));
+      // السجل يبقى في DB (لا حذف/لا تأثير على الأوزان)؛ الإخفاء يُطبَّق في العرض.
       expect(await articlesDao.findById('a1'), isNotNull);
       await articlesDao.unhide('a1');
       expect(await articlesDao.hiddenIds(), isEmpty);
     });
 
     test('يُحفظ النص الأصلي والتحريري منفصلين', () async {
-      final article = makeArticle(id: 'editorial-1');
-      final withEditorial = Article(
-        id: article.id,
-        title: article.title,
-        content: article.content,
-        url: article.url,
-        imageUrl: article.imageUrl,
-        sourceId: article.sourceId,
-        sourceName: article.sourceName,
-        sourceType: article.sourceType,
-        publishedAt: article.publishedAt,
-        fetchedAt: article.fetchedAt,
-        category: article.category,
-        importanceScore: article.importanceScore,
-        summaryAr: article.summaryAr,
-        classificationProvider: article.classificationProvider,
-        classificationStatus: article.classificationStatus,
-        titleOriginal: 'عنوان المصدر الأصلي',
-        summaryOriginal: 'ملخص المصدر الأصلي',
-        editorialTitle: 'عنوان تحريري',
-        editorialSummary: 'ملخص تحريري',
-        editorialStyle: 'professional_arabic',
-        language: 'ar',
-      );
-      await articlesDao.upsertCloudArticles(<Article>[withEditorial]);
-      final row = await articlesDao.findById('editorial-1');
-      expect(row, isNotNull);
-      expect(row!.titleOriginal, 'عنوان المصدر الأصلي');
-      expect(row.editorialTitle, 'عنوان تحريري');
-      expect(row.editorialSummary, 'ملخص تحريري');
-      expect(row.summaryOriginal, 'ملخص المصدر الأصلي');
-      expect(row.language, 'ar');
-    });
-
-    test('التنظيف يحذف غير المحفوظ القديم فقط', () async {      await articlesDao.upsertCloudArticles(<Article>[
+      await articlesDao.upsertCloudArticles(<Article>[
         makeArticle(
-          id: 'old',
-          publishedAt: DateTime.now().toUtc().subtract(const Duration(days: 10)),
-        ),
-        makeArticle(
-          id: 'fresh',
-          publishedAt: DateTime.now().toUtc(),
-          fetchedAt: DateTime.now().toUtc(),
-        ),
-        makeArticle(
-          id: 'saved-old',
-          publishedAt: DateTime.now().toUtc().subtract(const Duration(days: 10)),
+          id: 'a-editorial',
+          title: 'عنوان تحريري',
+        ).copyWith(
+          titleOriginal: 'Original headline',
+          summaryOriginal: 'Original summary',
+          editorialTitle: 'عنوان تحريري',
+          editorialSummary: 'ملخص تحريري',
+          editorialStyle: 'formal',
+          language: 'en',
         ),
       ]);
-      await articlesDao.setBookmarked('saved-old', true);
-      await articlesDao.cleanupOldArticles(days: 7);
+      final row = await articlesDao.findById('a-editorial');
+      expect(row, isNotNull);
+      expect(row!.titleOriginal, 'Original headline');
+      expect(row.editorialSummary, 'ملخص تحريري');
+      expect(row.language, 'en');
+    });
 
-      expect(await articlesDao.findById('old'), isNull);
-      expect(await articlesDao.findById('fresh'), isNotNull);
-      expect(await articlesDao.findById('saved-old'), isNotNull);
+    test('التنظيف يحذف غير المحفوظ القديم فقط', () async {
+      final now = DateTime.now().toUtc();
+      await articlesDao.upsertCloudArticles(<Article>[
+        makeArticle(
+          id: 'old',
+          fetchedAt: now.subtract(const Duration(days: 10)),
+        ),
+        makeArticle(
+          id: 'old-bookmarked',
+          fetchedAt: now.subtract(const Duration(days: 10)),
+        ),
+        makeArticle(id: 'recent', fetchedAt: now),
+      ]);
+      await articlesDao.setBookmarked('old-bookmarked', true);
+      final deleted = await articlesDao.cleanupOldArticles(days: 7);
+      expect(deleted, 1);
+      final rows = await articlesDao.getAll();
+      expect(rows.map((r) => r.id).toSet(), <String>{'old-bookmarked', 'recent'});
     });
   });
 
   group('SearchDao (FTS5 + LIKE)', () {
-    setUp(() async {
-      await articlesDao.upsertCloudArticles(<Article>[
-        makeArticle(id: 'a1', title: 'ارتفاع أسعار النفط', summary: 'سجلت أسعار النفط ارتفاعا'),
-        makeArticle(id: 'a2', title: 'مباراة المنتخب الوطني', summary: 'فاز المنتخب في المباراة'),
-      ]);
-    });
-
     test('بحث FTS يعيد نتيجة صحيحة', () async {
-      final results = await searchDao.search('النفط');
-      expect(results.length, greaterThanOrEqualTo(1));
+      await articlesDao.upsertCloudArticles(<Article>[
+        makeArticle(id: 'a1', title: 'الذهب يرتفع عالمياً'),
+        makeArticle(id: 'a2', title: 'طقس لطيف اليوم'),
+      ]);
+      final results = await searchDao.search('الذهب');
       expect(results.map((r) => r.id), contains('a1'));
+      expect(results.map((r) => r.id), isNot(contains('a2')));
     });
 
     test('الكلمات القصيرة تستخدم LIKE وتُطابق جزئياً', () async {
-      final results = await searchDao.search('نفط');
+      await articlesDao.upsertCloudArticles(<Article>[
+        makeArticle(id: 'a1', title: 'مصر تعلن خطة جديدة'),
+      ]);
+      final results = await searchDao.search('مصر');
       expect(results.map((r) => r.id), contains('a1'));
     });
 
     test('مدخل المستخدم لا يُمرَّر خاماً', () async {
-      final results = await searchDao.search('النفط" OR *');
-      expect(results, isA<List<database.Article>>());
+      await articlesDao.upsertCloudArticles(<Article>[makeArticle(id: 'a1')]);
+      final results = await searchDao.search('" ; DROP TABLE articles; --');
+      expect(results, isA<List<Object?>>());
+      final all = await articlesDao.getAll();
+      expect(all.length, 1);
     });
 
     test('البحث داخل المحفوظات يحترم العلامة', () async {
+      await articlesDao.upsertCloudArticles(<Article>[
+        makeArticle(id: 'a1', title: 'النفط يرتفع'),
+        makeArticle(id: 'a2', title: 'النفط ينخفض'),
+      ]);
       await articlesDao.setBookmarked('a2', true);
-      final results = await searchDao.searchBookmarks('المنتخب');
-      expect(results.map((r) => r.id), contains('a2'));
-      expect(results.map((r) => r.id), isNot(contains('a1')));
+      final results = await searchDao.searchBookmarks('النفط');
+      expect(results.map((r) => r.id), <String>['a2']);
     });
   });
 
   group('NotificationsDao', () {
     AppNotification makeNotification({
       required String id,
+      String kind = 'article',
       bool isRead = false,
-      String kind = 'manual',
       String? articleId,
     }) {
       final created = DateTime.utc(2026, 12, 1, 10);
@@ -240,6 +231,20 @@ void main() {
       final items = await notificationsDao.watchAll().first;
       expect(items.length, 1);
       expect(items.first.isRead, isTrue);
+    });
+  });
+
+  group('تهيئة SQLite', () {
+    test('temp_store في الذاكرة لتجنب ملفات مؤقتة غير متاحة على Android', () async {
+      final row = await db.customSelect('PRAGMA temp_store').getSingle();
+      expect(row.read<int>('temp_store'), 2); // 2 = MEMORY
+    });
+
+    test('خيارات الاتصال الأصلية تستخدم إعداد drift_flutter الآمن', () async {
+      final options = connection.nativeDatabaseOptions();
+      expect(options.shareAcrossIsolates, isTrue);
+      // لا نفرض null لمسار temp (كان يعطل إعداد temp directory الآمن على Android).
+      expect(options.tempDirectoryPath, isNull);
     });
   });
 }

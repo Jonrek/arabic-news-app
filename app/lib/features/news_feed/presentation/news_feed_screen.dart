@@ -83,9 +83,9 @@ class NewsFeedScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (feed.isLoading)
+          if (feed.isLoading && feed.value == null)
             const SliverFillRemaining(child: LoadingState())
-          else if (feed.hasError || feed.value == null)
+          else if (feed.value == null)
             SliverFillRemaining(
               child: EmptyState(
                 title: 'تعذّر تحميل الأخبار',
@@ -95,8 +95,22 @@ class NewsFeedScreen extends ConsumerWidget {
                 onAction: () => ref.invalidate(newsFeedProvider),
               ),
             )
-          else
+          else ...[
+            if (feed.hasError)
+              SliverToBoxAdapter(
+                child: ResponsiveContent(
+                  child: StatusBanner(
+                    message: 'تعذّر تحديث القائمة، وتُعرض النسخة المحفوظة.',
+                    icon: Icons.cloud_off_outlined,
+                    color: Theme.of(context).colorScheme.outline,
+                    actionLabel: 'مزامنة الآن',
+                    onAction: () =>
+                        ref.read(syncProvider.notifier).syncNow(),
+                  ),
+                ),
+              ),
             ..._feedSlivers(context, ref, feed.value!, dataSaving),
+          ],
         ],
       ),
     );

@@ -1,6 +1,6 @@
 # التقرير النهائي — تطبيق «أخبار»
 
-> **التاريخ الأصلي:** 2026-12-02 (UTC) — **آخر تحديث:** 2026-12-04 (UTC)
+> **التاريخ الأصلي:** 2026-12-02 (UTC) — **آخر تحديث:** 2026-12-15 (UTC)
 > **المستودع:** <https://github.com/Jonrek/arabic-news-app> — خاص (Private)
 > **الفرع:** `main`
 > **النطاق المنفَّذ:** واجهة Flutter + خط البيانات الخلفي + النشر الآلي + فحص Chrome حقيقي + التوثيق + الأمان.
@@ -540,3 +540,348 @@ PUBLIC_DATA_BASE_URL = https://arabic-news-app.jonrek64.workers.dev
 - ✅ حُذف Workflow التشخيص المؤقت `cloudflare-discover.yml`.
 - ⚠️ حدود متبقية: Cloudflare Build القديم لم يُعطَّل عبر API (نقص صلاحية)، واختبار FCM/التثبيت الفعلي مؤجل لغياب جهاز.
 - ⚠️ يلزم لاحقاً تدوير PAT المكشوف سابقاً يدوياً من إعدادات GitHub (بند قديم لم يُنفَّذ في هذه الجولة).
+
+---
+
+## 14) إصلاح عدم تحميل الأخبار على Android (2026-12-10)
+
+### 1) السبب الجذري المؤكد
+
+`app/android/app/src/main/AndroidManifest.xml` لم يكن يعلن
+`android.permission.INTERNET`. كانت الصلاحية موجودة فقط في
+`src/debug/AndroidManifest.xml` و`src/profile/AndroidManifest.xml`، لذلك كان
+التطبيق يعمل في تشغيل التطوير ويفشل في أي بناء Release: كل طلبات الشبكة إلى
+Worker كانت تُرفض قبل خروجها من الجهاز.
+
+الإصلاح: إضافة `<uses-permission android:name="android.permission.INTERNET" />`
+إلى الـ Manifest الرئيسي، مع خطوة تحقق في CI تمنع رجوع الخطأ
+(`grep -q 'android.permission.INTERNET'`).
+
+### 2) تحسينات طبقة البيانات (اكتُشفت أثناء تتبع مسار المزامنة)
+
+- `reactionsForArticleIds` كان ينفّذ استعلامين لكل مقال (N+1). صار استعلاماً
+  دفعياً واحداً لكل 400 مفتاح، مع احترام `is_reversed`.
+- `clearReactions` كان يحذف أحداث التقييم دون عكس `weight_delta`، فتتلوث أوزان
+  الاهتمامات بلا حدث يسمح بالتراجع. صار يعكس الأثر ثم يحذف داخل Transaction،
+  والاستدعاء المتكرر لا يعكس الأثر مرتين.
+
+### 3) إصلاحات الخادم (بموافقة صريحة على تعديل `backend/**`)
+
+- `classifier.local_classify`: كان يضع `editorial_style = "translated_arabic"`
+  لأي مقال `language=en` دون أي ترجمة فعلية. صار:
+  - النص العربي → `source_arabic` + `editorial_status=done`.
+  - غير العربي → `editorial_status=pending` بدون حقول تحريرية عربية.
+  - وفي `classify_articles` يُستبعد المقال غير المترجم من دورة النشر
+    (`skipped_untranslated`) بدل إسقاط الملف كله في التحقق.
+- `collector._merge_two`: عند الدمج بالعنوان من مصدرين مختلفين كان يُفقد مصدر
+  الخبر الثاني. صار يُسجَّل في `also_reported_by` (حتى 5 مصادر) دون تغيير عقد
+  الحقول الحالية.
+- `publisher.build_meta`: `run_status` كان `partial_success` حتى عندما يفشل كل
+  المصادر. صار `failed` إذا لم ينجح أي مصدر، و`partial_success` عند فشل جزئي،
+  و`success` عند نجاح الجميع.
+
+### 4) اختبارات أُضيفت
+
+- `app/test/production_payload_test.dart` + لقطة حقيقية من `latest.json`
+  المنشور (3 مقالات بتاريخ 2026-12-10): تحليل العقد، الترتيب الزمني، ودورة
+  Drift كاملة مع بقاء `is_bookmarked`/`is_read` بعد مزامنة لاحقة.
+- `app/test/reaction_dao_test.dart`: عكس أوزان التقييمات مرة واحدة فقط.
+- `backend/tests`: صدق التصنيف المحلي، استبعاد غير المترجم، حفظ مصادر الدمج،
+  وحالة `failed` في `meta`.
+
+### 5) نتائج التحقق
+
+| الفحص | النتيجة |
+|---|---|
+| `flutter analyze` | No issues found |
+| `flutter test` | 63/63 passed |
+| `python -m unittest discover -s backend/tests` | 103 tests OK |
+| الملفات الستة على Worker | HTTP 200 + JSON صالح |
+| `latest.json` | 200 مقالة، `generated_at=2026-12-10T05:12:38Z` |
+
+### 6) بناء APK والتوزيع
+
+تعذّر البناء محلياً لأن شبكة هذه البيئة تحجب `dl.google.com`
+(NDK/Maven) وتوفرها منخفض جداً، فتم البناء عبر GitHub Actions (بيئة نظيفة
++ NDK 27.0.12077973 + Flutter 3.44.4) على فرع
+`fix/news-loading-2026-12-10`. البناء **Release** لكنه **موقَّع بمفتاح debug**
+(إعداد المشروع الحالي)، وهو مناسب للاختبار فقط وليس للنشر على المتجر.
+
+- APK: `app-release.apk` → يُنشر باسم `ArabicNews-Cloudflare-Test.apk`.
+- الحجم: `60,893,380` بايت (~58.1 MB) — بناء Release/AOT (أصغر بكثير من بناء Debug السابق).
+- SHA-256 للـ APK: `2BDE364B51F78B08E3C9D17A17A3CE7F58199152F64D950037B7C0DC144F1209`
+- رابط التنزيل المباشر: `https://github.com/Jonrek/arabic-news-app/releases/download/v1.0.0-cloudflare/ArabicNews-Cloudflare-Test.apk`
+- ملف التحقق: `ArabicNews-Cloudflare-Test.apk.sha256` في نفس الإصدار.
+- بوابة CI تتحقق الآن من **داخل APK الناتج** عبر `aapt2 dump permissions` وتفشل البناء إن غابت `android.permission.INTERNET` أو اختلّ اسم الحزمة.
+
+### 7) حدود لم تُتجاوَز
+
+- ✅ لم يُلمس `main`، ولم يُستخدم Force Push.
+- ⚠️ لا جهاز Android متصل بهذه البيئة، لذلك **لم يُختبر التثبيت الفعلي ولا FCM**
+  على جهاز حقيقي؛ ما أُثبت هو البناء والتحليل والاختبارات ووجود الصلاحية داخل
+  APK الناتج (يتحقق منه CI ويُرفق SHA-256).
+- ⚠️ لا توجد مفاتيح توقيع إنتاجية، لذلك التوقيع debug.
+
+---
+
+## 15) إصلاح جذر المزامنة + مراقبة الاتصال والتشخيص (2026-12-11)
+
+الفرع: `fix/android-sync-diagnostics-2026-12-11` (من `91f0c99`).
+
+### 1) السبب الجذري المؤكد سابقاً وما أُضيف الآن
+
+السبب الجذري لعدم ظهور الأخبار على Android كان غياب
+`android.permission.INTERNET` من الـ Manifest الرئيسي (كانت في debug/profile
+فقط)، وقد أُصلح في الفرع السابق وبوابة CI تتحقق منه داخل APK. هذا القسم يعالج
+الطبقة التالية: **لماذا كان التشخيص صعباً؟** لأن المزامنة كانت تُبلّغ «فشل
+شبكة» عاماً حتى عند فشل JSON أو النموذج أو قاعدة البيانات، ولأن ملفاً واحداً
+فاشلاً كان يؤثر على تقييم الدورة كاملة.
+
+### 2) المزامنة المرحلية الجديدة
+
+- مراحل صريحة: فحص الإعداد → جلب كل ملف على حدة → HTTP → JSON →
+  `schema_version` → النماذج → استبعاد غير الصالح → Drift → منشورات → مصادر →
+  إعدادات/meta → تنظيف → حفظ وقت النجاح → إعادة قراءة DB.
+- **كل ملف من الستة يُعالج مستقلاً**: فشل `social.json` لا يمنع حفظ
+  `latest.json`، ويظهر في `endpointErrors` باسمه فقط.
+- لا رسالة «خطأ اتصال» عند فشل JSON/Schema/Model/DB؛ تُصنّف الرسالة حسب
+  `SyncFailure.category` (Network, DNS, Timeout, HTTP, JSON, Schema, Model,
+  Database, Transaction, Storage, Unexpected).
+- إعادة قراءة عدد الصفوف من DB بعد الحفظ (`read_back`) لإثبات أن الكتابة نجحت
+  فعلاً، لا مجرد عدم رمي استثناء.
+- فشل كل شبكة/جلب يُسجَّل الآن في `endpointErrors` (كان خللاً يعيد `success`
+  عند فشل الجلب الكامل).
+
+### 3) حالة الاتصال والخادم
+
+- `ServerHealthService` يفحص `meta.json` فعلياً: HTTP status، زمن الاستجابة،
+  JSON، `schema_version`، الحقول الإلزامية، `run_status`، وعدد المصادر الفاشلة.
+- حالات معروضة: جارٍ الفحص، متصل، اتصال جزئي، غير متصل، خطأ خادم، خطأ معالجة
+  بيانات، خطأ تخزين محلي، غير مضبوط.
+- «متصل» لا يعني وجود Wi-Fi فقط: يلزم استجابة صالحة من الخادم. التشغيل الجزئي
+  (`run_status != success` أو `failed_sources > 0`) يُعرض «اتصال جزئي».
+- فحص عند البدء وعند الاستئناف (lifecycle) ودوري محدود مع تباعد أسّي
+  (10 دقائق → ساعة)، منع تزامن، مهلة 20 ثانية، وإلغاء عند التخلص.
+- الفاصل قابل للضبط داخلياً عبر `serverCheckIntervalProvider` و
+  `serverCheckMaxBackoffProvider` (ليس في واجهة المستخدم).
+- مؤشر مختصر في شريط التطبيق يظهر فقط عند وجود تنبيه (جزئي/غير متصل/خطأ/تخزين)
+  بلا تفاصيل تقنية، ويُخفي نفسه في الحالة الطبيعية.
+- الأخبار المحلية تبقى معروضة عند انقطاع الخادم (Local-First كما هو).
+
+### 4) التسجيل الداخلي وصفحة التشخيص
+
+- `DiagnosticsLogger` يكتب JSONL داخل مساحة التطبيق الخاصة
+  (`getApplicationSupportDirectory/diagnostics`)، بتدوير 256KB و3 ملفات كحد
+  أقصى، وكتابة متسلسلة آمنة (`_tail`) لمنع تداخل السطور.
+- تنقيح تلقائي للأسرار: `Authorization`/`Bearer`/`api_key`/`password`/`token`،
+  وQuery strings في الروابط، و`endpoint` نفسها، مع سقف لطول القيم.
+- فشل الكتابة لا يُسقط المزامنة ولا يُرمى للمستخدم (يُبتلع بهدوء).
+- صفحة `/settings/diagnostics`: «فحص الاتصال الآن» (شامل + كتابة/قراءة DB آمنة)
+  و«تصدير سجل الأخطاء» عبر مربع مشاركة النظام بعد تأكيد صريح فقط.
+- لا صلاحيات جديدة، ولا إرسال تلقائي لأي سجل.
+
+### 5) الاختبارات
+
+- اختبارات جديدة:
+  - `test/diagnostics_test.dart`: التنقيح، تدوير الملفات، تزامن الكتابة، خريطة
+    أنواع الأخطاء، ونجاة الاستدعاء عند فشل الـ sink.
+  - `test/server_health_test.dart`: meta سليم/إصدار غير مدعوم/حقول ناقصة/غير
+    متصل/مهلة/HTTP/JSON تالف، وخرائط حالة الاتصال (online/partial/dataError/
+    storageError).
+  - `test/sync_per_file_test.dart`: فشل ملف واحد لا يمنع البقية، JSON تالف ≠
+    شبكة، schema غير مدعوم ≠ «غير متصل»، عنصر ناقص الحقول لا يرمي، دورة كاملة
+    بعينة إنتاجية، و200 مقالة تبقى بعد إغلاق وإعادة فتح قاعدة البيانات.
+- النتيجة: `flutter analyze` → **No issues found**، و`flutter test` →
+  **89 اختباراً ناجحاً**، واختبارات Backend → **103 OK** (بدون تعديل backend).
+
+### 6) APK
+
+- يُبنى عبر GitHub Actions (لا بناء محلي موثوق في هذه البيئة). التفاصيل
+  والحجم وSHA-256 تُسجَّل بعد اكتمال التشغيل.
+- **تعديل `.github` بموافقة صريحة**: كان الـ workflow يرفع إلى
+  `v1.0.0-cloudflare` مع `--clobber`، ما كان سيستبدل APK الاختبار السابق
+  (60.9MB). بناءً على طلب المستخدم بالحفاظ على النسخ السابقة، غُيّر
+  `RELEASE_TAG` إلى `v1.1.0-sync-diagnostics` فقط، ولم يُمس أي شيء آخر في
+  الـ workflow. الـ APK القديم ورابطه يبقيان كما هما.
+- Actions run: `48871036429` على commit `26905fe` → **success** (Analyze + Test
+  + Build + APK manifest verification + Release نشر).
+- APK: `61,401,896` بايت (~58.6 MiB؛ سجل البناء يقول 61.4MB).
+- SHA-256: `EFD47489CFED7603F06D571EB1337781921C80549D517D71A4214469CD0FDF09`
+  (يطابق digest في GitHub Release API).
+- رابط مباشر: `https://github.com/Jonrek/arabic-news-app/releases/download/v1.1.0-sync-diagnostics/ArabicNews-Cloudflare-Test.apk`
+- داخل APK (تحقق CI عبر `aapt2`): `uses-permission: android.permission.INTERNET`،
+  الحزمة `com.arabicnews.arabic_news`، `versionName='1.0.0'`،
+  `versionCode='1'`، `compileSdkVersion='36'`.
+- التوقيع: **debug** (سطر `signingConfig = signingConfigs.getByName("debug")`
+  في `android/app/build.gradle.kts`) — للاختبار فقط.
+- عنوان البيانات: `https://arabic-news-app.jonrek64.workers.dev` (نفس عنوان
+  Cloudflare، لم يتغيّر)، وقد جلب CI الملفات الستة منه ونجح في تحليل JSON.
+- الإصدار السابق `v1.0.0-cloudflare` لم يُمس: نفس الحجم
+  (`60,893,380`) ونفس SHA-256 (`2BDE36...F1209`).
+- تعذّر تنزيل APK محلياً للفحص المستقل لأن شبكة هذه البيئة تحجب
+  `release-assets.githubusercontent.com`؛ الفحص الموثّق أعلاه جرى داخل CI على
+  الملف الناتج قبل رفعه.
+
+---
+
+## 14) إصلاح خطأ SQLite/Drift على Android وعدم ظهور الأخبار (2026-12-15)
+
+### السبب الجذري الموثّق
+
+`app/pubspec.yaml` كان يفرض على **كل المنصات**:
+
+```yaml
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: sqlite3
+```
+
+هذا الإعداد أُضيف أصلاً لتشغيل اختبارات Drift على Windows دون تنزيل SQLite من
+GitHub، لكن `package:sqlite3` 3.5.2 يقرأ `source` بشكل عام دون تصفية حسب نظام
+الهدف (`hook/compile/description.dart`)؛ لذلك يُجبر Android أيضاً على تحميل
+`libsqlite3.so` من النظام بدل نسخة SQLite المُجمّعة والمضمّنة في الحزمة.
+
+عند أول فتح لقاعدة البيانات ينفّذ `drift_flutter` 0.3.1 ما يلي
+(`lib/src/native.dart`):
+
+```dart
+sqlite3.tempDirectory = cachebase;
+```
+
+وهذا يكتب المتغير العام `sqlite3_temp_directory` عبر FFI
+(`sqlite3-3.5.2/lib/src/ffi/bindings.dart`) قبل تنفيذ أي استعلام. على Android،
+حيث مكتبة النظام لا توفّر هذا الرمز بصورة موثوقة عبر FFI، يُرمى `ArgumentError`
+هناك، فيفشل فتح DB بالكامل. النتائج الثانوية المبلغ عنها كانت لذلك السبب ذاته:
+
+- `ArticlesDao.count()` وقراءة المنشورات/المصادر تفشل عند أول وصول للـ DB،
+  فتُسجَّل رسائل «تعذّرت قراءة عدد الأخبار المحلية/المنشورات المحلية» كأخطاء
+  `database`.
+- `DatabaseProbe.run()` يفشل فيُنتج `ConnectionStatus.storageError`.
+- حفظ الأخبار بعد جلبها يفشل، وتبقى الواجهة بلا بيانات رغم نجاح الخادم.
+
+كما تبيّن سبب مستقل لاختفاء الأخبار المحفوظة: `SyncController` كان ينفّذ تنظيف
+الأقدم من 7 أيام **بعد كل محاولة مزامنة**، حتى عند الفشل أو 304، فتحذف النسخة
+المحفوظة غير المحفوظة bookmark.
+
+### الإصلاحات داخل `app/`
+
+| الملف | التغيير |
+|---|---|
+| `lib/core/database/connection_native.dart` | خيارات Drift الأصلية تعيد `null` من `tempDirectoryPath` كي لا يلمس `drift_flutter` المتغير `sqlite3_temp_directory` عبر FFI على Android؛ `shareAcrossIsolates` بقي `true`. |
+| `lib/core/database/app_database.dart` | في `beforeOpen`: `PRAGMA temp_store = MEMORY` كي لا يحتاج SQLite مجلد `/tmp` غير المتاح للتطبيق على Android، دون مساس مسار DB أو المخطط أو الهجرة. |
+| `lib/features/sync/application/sync_controller.dart` | التنظيف (7 أيام للأخبار، 30 يوماً للمنشورات) لا يعمل إلا بعد حفظ بيانات جديدة فعلاً؛ الفشل المؤقت أو 304 لا يحذف المحفوظ. |
+| `lib/features/news_feed/presentation/news_feed_screen.dart` | خطأ قراءة القائمة لم يَعُد يُخفي البيانات المحفوظة؛ يظهر شريط تنبيه مع زر «مزامنة الآن»، وحالة الفراغ/التحميل بقيت واضحة. |
+| `lib/features/news_feed/application/news_feed_controller.dart` | إعادة حساب الخلاصة عند وصول الموقع/المصادر/الإعدادات، حتى لو لم يتغير جدول `articles`. |
+| `test/database_test.dart` | اختبارا انحدار: `temp_store = 2 (MEMORY)`، وخيارات الاتصال الأصلي لا تضبط temp directory عبر FFI. |
+| `test/sync_controller_test.dart` | اختبار انحدار: فشل المزامنة لا يحذف خبراً محلياً أقدم من 7 أيام. |
+
+لم يُغيَّر إصدار أي حزمة، ولم يُمسّ مسار قاعدة البيانات `news_app_db` أو
+`schemaVersion` أو بيانات المستخدم (`is_bookmarked`/`is_read`)، ولم تلمس
+المزامنة `backend/` أو `public_data/`.
+
+### التحقق
+
+- `flutter pub get`: ناجح.
+- `flutter analyze --no-fatal-infos`: **No issues found**.
+- `flutter test`: **92/92 ناجح** (بعد إضافة 3 اختبارات انحدار؛ كان العدد 89).
+- اختبارات Backend: **103 OK**.
+- لم يتوفر جهاز أو محاكي Android في هذه البيئة؛ لذلك لم يُدعَ تثبيت فعلي على
+  جهاز. التحقق النهائي لسلوك Android جرى عبر بناء APK في GitHub Actions.
+
+### ملاحظة عن الإعداد المتبقي
+
+إزالة `hooks.user_defines.sqlite3.source: system` تماماً هي الصيغة المثالية
+على المدى الطويل (تضمين SQLite الرسمي على كل المنصات)، لكنها تجعل اختبارات
+هذه البيئة على Windows تحاول تنزيل الملف من GitHub، والشبكة هنا تحجب ذلك
+(تحقّق عملياً). لذلك بقي الإعداد كما هو، وعولج الأثر بـ `temp_store = MEMORY` وتخطي
+`setTempDirectory`، وهو حل متوافق مع الإصدارات المثبتة: `drift 2.35.4`،
+`drift_flutter 0.3.1`، `sqlite3 3.5.2`.
+
+### APK
+
+- جرى تعديل `.github/workflows/android-apk.yml` بموافقة صريحة من المستخدم:
+  `RELEASE_TAG = v1.2.0-android-sqlite-fix` وإضافة الفرع
+  `fix/android-sync-diagnostics-2026-12-11` إلى `push.branches`، دون أسرار.
+- Actions run `49533059151` (commit `64d1e2a`) → **success**؛ تضمّن Analyze
+  وTest داخل البناء، ثم تحقق manifest عبر `aapt2`.
+- رابط التنزيل المباشر:
+  <https://github.com/Jonrek/arabic-news-app/releases/download/v1.2.0-android-sqlite-fix/ArabicNews-Cloudflare-Test.apk>
+- الحجم: `61,418,280` بايت؛ SHA-256 (من بيانات أصل GitHub):
+  `33757A0CE1FA22F9122E957666BD28C7A020088C9691E7B6E28A4B110674E0D3`.
+- فحص manifest داخل CI: الحزمة `com.arabicnews.arabic_news` وإذن
+  `android.permission.INTERNET` موجودان. التوقيع لا يزال **debug** للاختبار.
+- إصدارا `v1.0.0-cloudflare` و`v1.1.0-sync-diagnostics` لم يُمسّا.
+- لم يتوفر جهاز/محاكي Android لتثبيت APK فعلياً؛ التحقق كان عبر CI واختبارات
+  Drift محلياً.
+
+## 15) الإصلاح الجذري لفشل sqlite3_initialize على Android (2026-12-19)
+
+### السبب الجذري (مؤكد بالأدلة)
+
+سجل التشخيص من جهاز Android (rabic-news-diagnostics-2026-12-15T12-18-30-337665Z.jsonl) أظهر:
+
+- الشبكة/الخادم سليمان: latest.json يُجلب بنجاح (200 خبر) والتحليل ناجح.
+- كل عملية DB تفشل بنفس الخطأ: Bad state: ... sqlite3_initialize => DatabaseException(couldn't initialize sqlite3) من مسار FFI (package:sqlite3/src/ffi/...).
+- النتيجة: saved_count=0 وواجهة المزامنة تفشل/لا تعرض أخباراً محفوظة.
+
+السبب في الكود كان في pp/pubspec.yaml (مُلتزم سابقاً): كان يفرض عالمياً
+
+`yaml
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: sqlite3
+`
+
+هذا override كان مضافاً لتجاوز حجب تنزيل أصول sqlite3 أثناء اختبارات Windows المحلية، لكنه كان يُطبَّق على **كل المنصات**. على Android يعني ذلك تحميل libsqlite3.so الخاصة بالنظام عبر المسار system بدلاً من مكتبة SQLite المناسبة التي يوفرها/يبنيها hook حزمة sqlite3 لمنصة Android/ABI. عندها تفشل استدعاءات FFI الحساسة (مثل sqlite3_initialize / إعداد temp directory) على بعض الأجهزة، فينهار فتح/استخدام DB بالكامل.
+
+ملاحظة: محاولة سابقة أزلت تمرير 	empDirectoryPath: null لكنها لم تعالج السبب الجذري لأن override الـ system ظل موجوداً في pubspec.yaml الملتزم؛ لذلك كان APK 1.2.0-android-sqlite-fix ما زال معرضاً لنفس العطل.
+
+### الإصلاح
+
+| الملف | التغيير |
+|---|---|
+| pp/pubspec.yaml | إزالة override العالمي لـ sqlite3.source/name_windows من النسخة الملتزمة (مع تعليق واضح يمنع إعادته). الاختبارات المحلية على Windows تستخدم override مؤقت غير ملتزم فقط عند الحاجة. |
+| pp/lib/core/database/connection_native.dart | العودة لإعداد drift_flutter الافتراضي الآمن لاختيار مجلد temp داخل مساحة التطبيق (shareAcrossIsolates: true)، وعدم فرض 	empDirectoryPath: null وعدم فرض SQLite النظامية. |
+| pp/lib/core/database/app_database.dart | الإبقاء على PRAGMA foreign_keys = ON وPRAGMA temp_store = MEMORY في eforeOpen لتقليل اعتماد SQLite على ملفات temp. |
+| pp/lib/core/diagnostics/diagnostics_providers.dart | DatabaseProbe يُسجّل نص الخطأ الحقيقي ($error) بدل رسالة عامة، حتى يظهر سبب فشل الفتح/الكتابة في التشخيص. |
+| pp/test/database_test.dart | تحديث اختبارات تهيئة SQLite: التأكد من 	emp_store=MEMORY ومن خيارات الاتصال الأصلية الآمنة. |
+| pp/test/sync_controller_test.dart | اختبار انحدار: المزامنة **لا** تُعتبر ناجحة عندما يتم جلب/تحليل الأخبار لكن فشل حفظ/قراءة DB المحلية (يتحقق من عدم نجاح الحالة، rticlesWritten=0، وتسجيل خطأ latest.json). |
+| pp/test/sync_per_file_test.dart | جعل اختبار حمولة الإنتاج غير حساس للتاريخ (تطبيع timestamps إلى "الآن" داخل الاختبار فقط) لأن التنظيف يحذف أخباراً أقدم من 7 أيام؛ بدون تغيير في منطق الإنتاج. |
+| .github/workflows/android-apk.yml | رفع RELEASE_TAG إلى 1.3.0-android-sqlite-init-fix (إصدار جديد غير مستبدِل) لنشر APK إصلاح Android. |
+
+### لماذا هذا يعالج السبب وليس العرض
+
+- يزيل مصدر تحميل مكتبة SQLite النظامية غير المتوافقة على Android (السبب الجذري المرصود في sqlite3_initialize).
+- يبقي مسار temp الآمن الذي يتوقعه drift_flutter على Android.
+- لا يغير مخطط DB/المستخدمين/البيانات؛ لا حذف للبيانات المحفوظة، ولا تعطيل للتطبيق عند فشل DB (يُسجَّل الخطأ ويظهر للمستخدم كحالة فشل/مخزن محلي).
+- المزامنة لا تُبلغ نجاحاً كاذباً عند فشل حفظ/قراءة الأخبار محلياً (مغطاة باختبار).
+
+### التحقق المحلي
+
+- lutter pub get (Windows): تم مع override محلي مؤقت غير ملتزم فقط بسبب حجب تنزيل أصول sqlite3؛ ثم أُعيد pubspec.yaml فوراً للوضع الملتزم.
+- lutter analyze --no-fatal-infos: **No issues found**.
+- lutter test (مستهدف/متاح محلياً مع override المؤقت): 	est/database_test.dart + 	est/sync_controller_test.dart = **19 passed**؛ 	est/sync_per_file_test.dart = **6 passed** (يشمل دورة payload الإنتاج).
+- محاولة lutter test الكاملة على هذه البيئة أوقفتها عطل أداة Flutter المحلي بعد التشغيل (crash في flutter_tools)، وليست نتيجة اختبار فاشلة؛ لذلك لم يُعتمد عليها كدليل نجاح كامل.
+- Backend: python -m unittest discover -s backend/tests = **103 OK**.
+
+### CI / APK
+
+- Actions run: `50391682897` على commit `9fb22bd` — **success** (Analyze + Test + Build + Verify APK manifest + Publish Release).
+  <https://github.com/Jonrek/arabic-news-app/actions/runs/50391682897>
+- Release/tag الجديد (غير مستبدِل): `v1.3.0-android-sqlite-init-fix`
+  <https://github.com/Jonrek/arabic-news-app/releases/tag/v1.3.0-android-sqlite-init-fix>
+- رابط APK المباشر:
+  <https://github.com/Jonrek/arabic-news-app/releases/download/v1.3.0-android-sqlite-init-fix/ArabicNews-Cloudflare-Test.apk>
+- الحجم: `66,588,546` بايت.
+- SHA-256 (من digest أصل Release): `106d5892989728241d315aa1091d0e8c0823f7837a8539faff9879468a715c34`.
+- فحص manifest داخل CI (خطوة `Verify built APK manifest`): **نجح**، ويتحقق من وجود `android.permission.INTERNET` ومن الحزمة/الإصدار قبل النشر.
+- ملاحظة: لم يتم تنزيل APK محلياً في هذه البيئة بسبب حجب شبكة على نطاق `release-assets.githubusercontent.com`؛ التحقق المعتمد هو نتيجة CI + digest/metadata من GitHub Release API.
+
+### قيود
+
+- لم يُختبر على جهاز Android/محاكي فعلي داخل هذه الجلسة؛ التحقق النهائي هو تثبيت APK الجديد على جهاز أظهر مشكلة `sqlite3_initialize` والتأكد من حفظ/عرض 200 خبر.
+- بيئة Windows المحلية تحجب تنزيل أصول sqlite3 hook من GitHub؛ لذلك أوامر Flutter المحلية احتاجت override مؤقت غير ملتزم ثم استعادة فورية.

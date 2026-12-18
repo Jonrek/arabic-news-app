@@ -1,7 +1,10 @@
 import 'package:arabic_news/core/notifications/fcm_service.dart';
 import 'package:arabic_news/core/theme/app_colors.dart';
 import 'package:arabic_news/features/notifications/application/notifications_controller.dart';
+import 'package:arabic_news/features/sync/application/connection_status_controller.dart';
 import 'package:arabic_news/features/sync/application/sync_controller.dart';
+import 'package:arabic_news/features/sync/domain/connection_state.dart'
+    as domain;
 import 'package:arabic_news/shared/presentation/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,12 +44,14 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class _AppShellState extends ConsumerState<AppShell>
+    with WidgetsBindingObserver {
   bool _autoSyncRequested = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // احتياط لسباق التهيئة: إذا اكتمل تحميل `syncProvider` إلى idle قبل
     // تسجيل المستمع، فلن تُطلق القيمة الحالية، وقد لا تبدأ المزامنة الأولية.
     // هذا الفحص بعد أول إطار يضمن بدءها في تلك الحالة فقط.
@@ -61,6 +66,33 @@ class _AppShellState extends ConsumerState<AppShell> {
         ref.read(syncProvider.notifier).syncNow();
       }
     });
+    // لا تبدأ الفحص قبل اكتمال بناء مزوّد الحالة، وإلا قرأ حالة فارغة.
+    _startConnectionChecks();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // فحص محدود عند الاستئناف فقط، دون فحص متكرر في الخلفية.
+    if (state == AppLifecycleState.resumed) {
+      ref.read(connectionStatusProvider.notifier).checkNow();
+    }
+  }
+
+  /// ينتظر اكتمال بناء مزوّد حالة الاتصال ثم يبدأ الفحص الأول والجدولة.
+  Future<void> _startConnectionChecks() async {
+    try {
+      await ref.read(connectionStatusProvider.future);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    ref.read(connectionStatusProvider.notifier).start();
   }
 
   void _goBranch(int index) {
@@ -130,6 +162,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final index = widget.navigationShell.currentIndex;
     final wide = Responsive.of(context) == ScreenSize.expanded;
     final sync = ref.watch(syncProvider).value;
+    final connection = ref.watch(connectionStatusProvider).value;
     final running = sync?.status == SyncStatus.running;
     final unreadNotifications =
         ref
@@ -142,6 +175,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     final appBar = AppBar(
       title: Text(_titles[index]),
       actions: <Widget>[
+        if (connection != null && _showsConnectionIndicator(connection))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: _ConnectionIndicator(connection: connection),
+          ),
         IconButton(
           tooltip: 'الإشعارات',
           icon: Badge(
@@ -261,6 +299,64 @@ class _SyncStrip extends StatelessWidget {
         text,
         style: theme.textTheme.labelSmall?.copyWith(color: color),
         textAlign: TextAlign.center,
+      ),
+    );
+  }
+}
+
+/// إظهار المؤشر فقط عند وجود ما يستحق التنبيه، لا في الحالة الطبيعية.
+bool _showsConnectionIndicator(domain.ConnectionState connection) {
+  return connection.status != domain.ConnectionStatus.online &&
+      connection.status != domain.ConnectionStatus.checking;
+}
+
+/// مؤشر مختصر بلا تفاصيل تقنية؛ يفتح صفحة التشخيص عند الضغط.
+class _ConnectionIndicator extends StatelessWidget {
+  const _ConnectionIndicator({required this.connection});
+
+  final domain.ConnectionState connection;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = switch (connection.status) {
+      domain.ConnectionStatus.partial => AppColors.mediumImportance,
+      domain.ConnectionStatus.offline => AppColors.stale,
+      domain.ConnectionStatus.serverError => AppColors.highImportance,
+      domain.ConnectionStatus.dataError => AppColors.highImportance,
+      domain.ConnectionStatus.storageError => AppColors.highImportance,
+      domain.ConnectionStatus.unconfigured => theme.colorScheme.outline,
+      domain.ConnectionStatus.online => AppColors.success,
+      domain.ConnectionStatus.checking => theme.colorScheme.primary,
+    };
+    final label = connection.status == domain.ConnectionStatus.checking
+        ? '…'
+        : connection.status.labelAr;
+    return Tooltip(
+      message: 'حالة الاتصال والخادم',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => context.push('/settings/diagnostics'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(
+              alpha: theme.brightness == Brightness.dark ? 0.22 : 0.12,
+            ),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.circle, size: 8, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(color: color),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

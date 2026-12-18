@@ -34,6 +34,8 @@ class AppDatabase extends _$AppDatabase {
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
+          // تجنّب كتابة ملفات temp في مسارات غير مناسبة (خصوصاً Android).
+          await customStatement('PRAGMA temp_store = MEMORY');
         },
       );
 

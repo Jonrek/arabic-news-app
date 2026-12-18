@@ -819,6 +819,31 @@ def _merge_two(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     )
     if new_fetched > old_fetched:
         merged["fetched_at"] = new["fetched_at"]
+    # عند الدمج بالعنوان فقط يبقى مصدر واحد. نحتفظ بباقي المصادر بدل فقدانها.
+    old_url = str(old.get("url") or "")
+    new_url = str(new.get("url") or "")
+    new_source = new.get("source_id")
+    if (
+        old_url
+        and new_url
+        and url_fingerprint(old_url) != url_fingerprint(new_url)
+        and new_source
+        and new_source != merged.get("source_id")
+    ):
+        also = merged.get("also_reported_by")
+        if not isinstance(also, list):
+            also = []
+        if not any(
+            isinstance(entry, dict) and entry.get("url") == new_url for entry in also
+        ):
+            also.append(
+                {
+                    "source_id": new_source,
+                    "source_name": new.get("source_name"),
+                    "url": new_url,
+                }
+            )
+            merged["also_reported_by"] = also[:5]
     return merged
 
 

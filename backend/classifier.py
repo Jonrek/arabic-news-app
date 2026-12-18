@@ -531,17 +531,24 @@ def local_classify(article: dict[str, Any]) -> dict[str, Any]:
     if summary and summary[-1] not in ".!?؟۔":
         summary += "."
     lang = str(article.get("language") or "").lower()
-    editorial_style = "translated_arabic" if lang.startswith("en") else "source_arabic"
-    return {
+    # التصنيف المحلي لا يترجم: لا ندّعي «translated_arabic» بلا ترجمة فعلية.
+    is_arabic = has_arabic(title) or has_arabic(summary) or lang.startswith("ar")
+    result: dict[str, Any] = {
         "category": best_category,
         "importance_score": score,
         "summary_ar": summary,
-        "editorial_title": title,
-        "editorial_summary": summary,
-        "editorial_style": editorial_style,
         "classification_provider": "local_fallback",
         "classification_status": "fallback",
     }
+    if is_arabic:
+        result["editorial_title"] = title
+        result["editorial_summary"] = summary
+        result["editorial_style"] = "source_arabic"
+        result["editorial_status"] = "done"
+    else:
+        # يبقى بدون حقول تحريرية عربية حتى توفّر ترجمة حقيقية.
+        result["editorial_status"] = "pending"
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -708,7 +715,7 @@ def classify_articles(
             item["editorial_summary"] = ed_summary
             item["title"] = ed_title
             item["summary_ar"] = ed_summary
-            item["editorial_status"] = "done"
+            item["editorial_status"] = str(cls.get("editorial_status") or "done")
             item["editorial_updated_at"] = editorial_now
         else:
             # سبق تصنيفه: لا نعيد التصنيف، ونكمل الحقول التحريرية الناقصة فقط.
@@ -722,6 +729,18 @@ def classify_articles(
             item.setdefault("editorial_status", "done")
             item.setdefault("editorial_updated_at", editorial_now)
         output.append(item)
+
+    # عقد النشر يتطلب ملخصاً عربياً. عنصر غير عربي بلا ترجمة (فشل كل المزودين)
+    # يُستبعد من هذه الدورة بدل إسقاط الملف كله في التحقق.
+    publishable: list[dict[str, Any]] = []
+    skipped_untranslated = 0
+    for item in output:
+        if has_arabic(str(item.get("summary_ar") or "")):
+            publishable.append(item)
+        else:
+            skipped_untranslated += 1
+    stats["skipped_untranslated"] = skipped_untranslated
+    output = publishable
 
     stats["classified_now"] = sum(
         1
@@ -791,6 +810,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = {
         "classified_now": stats["classified_now"],
         "fallback_now": stats["fallback_now"],
+        "skipped_untranslated": stats.get("skipped_untranslated", 0),
         "providers": stats["providers"],
         "errors": stats["errors"][:10],
         "files": sorted(written.keys()),
